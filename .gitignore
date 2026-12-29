@@ -1,0 +1,21 @@
+# Private material
+.env*
+*creds*
+*secret*
+*.key
+*.pem
+.venv/
+logs/
+work/
+models/
+data/
+.cache/
+*.jsonl
+*.sqlite*
+*.dump
+.DS_Store
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+node_modules/

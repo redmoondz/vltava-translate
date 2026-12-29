@@ -1,0 +1,14 @@
+# Goal
+Deliver a local-first Czech translator for Safari plus optional Azure Translator F0 and reproducible Mac measurements.
+
+## Acceptance
+Meet the cases in SPECS.md. Include a launch command, install notes, a results table and clearly identified live checks still needing sign-in or permission.
+
+## Steps
+1. Create a local repository, pin dependencies and prepare weights from upstream.
+2. On a dedicated branch write failing API, model, benchmark and UI tests.
+3. Build the offline model worker, private loopback endpoint and opt-in Azure provider.
+4. Benchmark identical Czech examples on this machine and review quality.
+5. Implement the Userscripts controls, viewport scheduling and restore behavior.
+6. Verify through WebKit and the real helper. Review screenshots, lint, formatting, types, tests and diff. Commit and merge locally.
+7. Assist with the Userscripts and Azure setup. Keep any credentials under the user's control and document verification limits.
