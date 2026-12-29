@@ -8,8 +8,10 @@ import select
 import subprocess
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import cast
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -108,6 +110,15 @@ def translate_local(target: str, texts: list[str]) -> list[str]:
     raise ServiceError(503, "model_unavailable")
 
 
+def free_quota_exceeded(body: bytes) -> bool:
+    try:
+        payload = json.loads(body)
+    except (ValueError, RecursionError):
+        return False
+    error = payload.get("error") if isinstance(payload, dict) else None
+    return isinstance(error, dict) and error.get("code") in (403001, "403001")
+
+
 def translate_azure(target: str, texts: list[str]) -> list[str]:
     key = os.environ.get("AZURE_TRANSLATOR_KEY", "").strip()
     if not key:
@@ -127,7 +138,9 @@ def translate_azure(target: str, texts: list[str]) -> list[str]:
         with urlopen(req, timeout=12) as res:
             return [item["translations"][0]["text"] for item in json.load(res)]
     except HTTPError as exc:
-        if exc.code == 429 or (exc.code == 403 and b"403001" in exc.read(1024)):
+        if exc.code == 429:
+            raise ServiceError(429, "azure_busy") from None
+        if exc.code == 403 and free_quota_exceeded(exc.read(4096)):
             raise ServiceError(429, "azure_limit") from None
         if exc.code in (401, 403):
             raise ServiceError(403, "azure_auth") from None
@@ -166,6 +179,42 @@ def translate(payload):
     return data
 
 
+class QuotaProbe:
+    """Coalesce automatic checks from multiple tabs without saving credentials or text."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.until = 0.0
+        self.failure: tuple[int, str] | None = None
+
+    def check(self, data):
+        if (
+            not isinstance(data, dict)
+            or set(data) != {"manual"}
+            or not isinstance(data["manual"], bool)
+        ):
+            raise ServiceError(400, "bad_request")
+        with self.lock:
+            if data["manual"] or time.monotonic() >= self.until:
+                try:
+                    result = translate_azure("en", ["ano"])
+                    if (
+                        len(result) != 1
+                        or not isinstance(result[0], str)
+                        or not result[0].strip()
+                    ):
+                        raise ServiceError(502, "azure_error")
+                except ServiceError as exc:
+                    self.failure = (exc.status, exc.code)
+                    self.until = time.monotonic() + 86400
+                else:
+                    self.failure = None
+                    self.until = time.monotonic() + 30
+            if self.failure:
+                raise ServiceError(*self.failure)
+            return {"available": True}
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         pass
@@ -187,7 +236,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             origin = self.headers.get("Origin", "")
             if (
-                self.path != "/translate"
+                self.path not in ("/translate", "/quota")
                 or self.headers.get("Host")
                 != f"{HOST}:{self.connection.getsockname()[1]}"
                 or self.headers.get("X-Czech-Pages") != "1"
@@ -198,7 +247,12 @@ class Handler(BaseHTTPRequestHandler):
             length = int(self.headers.get("Content-Length", "0"))
             if not 0 < length <= 65536:
                 raise ServiceError(413, "too_large")
-            result = translate(json.loads(self.rfile.read(length)))
+            data = json.loads(self.rfile.read(length))
+            result = (
+                cast(Server, self.server).probe.check(data)
+                if self.path == "/quota"
+                else translate(data)
+            )
             self.send_json(200, result)
         except ServiceError as exc:
             self.send_json(exc.status, {"error": exc.code})
@@ -211,6 +265,10 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class Server(ThreadingHTTPServer):
+    def __init__(self, address, handler):
+        self.probe = QuotaProbe()
+        super().__init__(address, handler)
+
     def handle_error(self, request, client_address):
         pass
 

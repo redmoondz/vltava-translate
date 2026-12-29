@@ -13,6 +13,12 @@ Send only text to the selected backend. Omit form entries, editable content, scr
 
 The worker exits after 20 idle seconds. The helper stays open until stopped by the user. Local is the default. Cloud selection is page-specific unless the user enables the cross-site option. Automatic translation requires a Czech language tag. A .cz domain also offers manual translation. The local guard makes no guarantee of semantic accuracy.
 
+## Temporary on-device translation
+- Only HTTP 403 with structured Translator error code 403001 means exhausted free quota. Distinguish HTTP 429 throttling, missing credentials, authorization and network failures. Do not retry page text silently.
+- Offer an explicit choice between temporary on-device translation and the original. Acceptance restarts the current target locally. Persist the pause across sites in Userscripts storage. Preserve the previous cloud opt-in, per-page choice, language, automatic mode and site exceptions. Never enable cloud across sites by accepting a pause.
+- On the next eligible translation after 24 hours, check the EU translation endpoint with a fixed three-character word. No page text, timer, background polling or assumption about a calendar reset. Serialize overlapping automatic probes. A manual check may run earlier. Only success ends the pause. Restore the previous preference and retranslate the active page if appropriate. Keep local reading available on any failure.
+- Run the same 15 public or constructed samples on Argos, direct OPUS and Azure for both targets. Also check each of the three public sites in fresh WebKit contexts. Use at most 22,000 Azure source characters. Keep page text out of logs, cache only hashed identities, metrics and checks. Use synthetic quota failures.
+
 ## Acceptance cases
 | Case | Expected |
 |---|---|
@@ -22,9 +28,13 @@ The worker exits after 20 idle seconds. The helper stays open until stopped by t
 | Scrolling and dynamic updates | Translate near viewport only, no mutation loops or stale writes |
 | Inputs, private text and layout | Exclude editable and hidden elements, preserve DOM and interaction |
 | Local mode | Both direct models operate offline, cleanup on idle or host exit |
-| Azure | EU HTTPS call with selected target, optional region, never expose key, handle quota without switching |
+| Azure | EU HTTPS call with selected target, optional region, never expose key, offer a temporary switch only on confirmed free-quota exhaustion |
 | Configuration | Only Azure mode reads the project-root .env. Shell values override file settings. Blank or missing keys keep the hidden prompt. Offline mode ignores inherited credentials. |
 | Bad requests | Reject invalid origin, host, format, backend, target or size |
 | Price and number guard | Preserve the original and report an unverified fragment when numerals, a percent sign or a Czech currency marker are lost or changed |
 | Benchmark | Same samples, separate worker processes and startup vs warm figures |
 | Browser | WebKit screenshots on desktop and mobile, light and dark, no console errors |
+| Free quota | Only a structured 403001 offers temporary local or original. Neither choice triggers a new translation before consent. |
+| Temporary mode | Same language, preserves opt-in and automatic settings across navigation, skips excluded sites. Manual local use remains available. |
+| Recovery | No automatic probe before 24 hours. Successful daily or explicit check restores prior behavior. Failed checks keep the pause. No stale writes or extra checks on idle pages. |
+| Other Azure errors | Throttle, connection and authentication errors cannot start a monthly pause. |

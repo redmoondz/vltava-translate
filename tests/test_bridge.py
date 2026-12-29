@@ -107,14 +107,14 @@ def call():
     )
     thread.start()
 
-    def post(data=None, headers=None, raw=None):
+    def post(data=None, headers=None, raw=None, path="/translate"):
         client = HTTPConnection("127.0.0.1", server.server_port, timeout=20)
         payload = {"provider": "local", "target": "en", "texts": ["D\u011bkuji."]} | (
             data or {}
         )
         client.request(
             "POST",
-            "/translate",
+            path,
             body=raw or json.dumps(payload),
             headers={"Content-Type": "application/json", "X-Czech-Pages": "1"}
             | (headers or {}),
@@ -201,3 +201,65 @@ def test_azure_request_and_quota(call, monkeypatch):
 
     monkeypatch.setattr(bridge, "urlopen", refuse)
     assert call({"provider": "azure"}) == (429, {"error": "azure_limit"})
+
+
+@pytest.mark.parametrize(
+    ("http", "body", "reason"),
+    [
+        (403, b'{"error":{"code":403001}}', "azure_limit"),
+        (403, b'{"error":{"code":"403001"}}', "azure_limit"),
+        (403, b'{"error":{"code":403000,"message":"403001"}}', "azure_auth"),
+        (403, b'{"error":null}', "azure_auth"),
+        (403, b"wrong key 403001", "azure_auth"),
+        (401, b'{"error":{"code":403001}}', "azure_auth"),
+        (429, b'{"error":{"code":429001}}', "azure_busy"),
+        (429, b"", "azure_busy"),
+    ],
+)
+def test_distinguish_azure_limits(call, monkeypatch, http, body, reason):
+    from io import BytesIO
+
+    monkeypatch.setenv("AZURE_TRANSLATOR_KEY", "dummy")
+
+    def fail(*args, **kwargs):
+        raise HTTPError("", http, "private", Message(), BytesIO(body))
+
+    monkeypatch.setattr(bridge, "urlopen", fail)
+    status, data = call({"provider": "azure"})
+    assert status == (403 if reason == "azure_auth" else 429)
+    assert data == {"error": reason}
+
+
+def test_quota_probe(call, monkeypatch):
+    checks = []
+
+    def probe(target, texts):
+        checks.append((target, texts))
+        if len(checks) == 1:
+            raise bridge.ServiceError(429, "azure_limit")
+        return ["yes"]
+
+    monkeypatch.setattr(bridge, "translate_azure", probe)
+
+    def check(manual):
+        return call(raw=json.dumps({"manual": manual}), path="/quota")
+
+    assert check(False) == (429, {"error": "azure_limit"})
+    assert check(False) == (429, {"error": "azure_limit"})
+    assert checks == [("en", ["ano"])]
+    assert check(True) == (200, {"available": True})
+    assert len(checks) == 2
+    assert check(False) == (200, {"available": True})
+    assert len(checks) == 2
+
+
+def test_probe_rejects_page_data_and_untrusted_origin(call, monkeypatch):
+    monkeypatch.setattr(
+        bridge, "translate_azure", lambda *_: pytest.fail("unexpected probe")
+    )
+    assert call(path="/quota")[0] == 400
+    assert call(path="/quota", raw='{"manual":"yes"}')[0] == 400
+    assert call(path="/quota", raw='{"manual":true,"texts":["private"]}')[0] == 400
+    assert (
+        call(path="/quota", headers={"Origin": "https://unrelated.example"})[0] == 403
+    )

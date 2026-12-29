@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name          Vltava Translate
 // @namespace     local.czechpages
-// @version       1.1.0
+// @version       1.2.0
 // @description   Read Czech sites in Russian or English with a private Mac helper.
 // @match         https://*/*
 // @match         http://*/*
@@ -23,12 +23,19 @@
       document.getElementById('czech-pages-host')) return;
 
   const siteKey = 'skip:' + location.hostname;
-  const [savedTarget, savedAuto, savedSkip, savedAzure] = await Promise.all([
+  const [savedTarget, savedAuto, savedSkip, savedAzure, savedRetry] = await Promise.all([
     GM.getValue('target', 'ru'), GM.getValue('auto', false), GM.getValue(siteKey, false),
-    GM.getValue('cloud',false)
+    GM.getValue('cloud',false), GM.getValue('azureRetryAt',0)
   ]);
   let preferred = savedTarget === 'en' ? 'en' : 'ru';
   let provider = savedAzure ? 'azure' : 'local';
+  let followsCloud = savedAzure;
+  const day = 24 * 60 * 60 * 1000;
+  let retryAt = Number(savedRetry) || 0;
+  const engine = () => retryAt ? 'local' : provider;
+  let offer = false;
+  let checking = false;
+  let notice = '';
   let mode = '';
   let epoch = 0;
   let activeRequest;
@@ -72,6 +79,16 @@
       input {width:16px;height:16px}
       footer {margin-top:11px;border-top:1px solid var(--border);padding-top:12px;color:var(--sub);font-size:12px;line-height:1.5}
       footer.warn {color:#b34717}
+      .quota {margin-top:11px;background:var(--soft);border-radius:11px;padding:12px}
+      .quota strong {font-size:14px}
+      .quota p {font-size:13px;margin:5px 0 11px;color:var(--sub);line-height:1.4}
+      .quota button {padding:8px 6px;border-radius:8px;font-size:13px;font-weight:600;width:100%;color:var(--blue)}
+      .quota button.primary {background:var(--blue);color:var(--surface)}
+      .quota button:disabled {opacity:.65;cursor:progress}
+      #decline {margin-top:3px}
+      #paused {display:flex;align-items:center;justify-content:space-between;gap:6px;padding:10px 11px}
+      #paused strong {font-size:13px}
+      #paused button {width:auto;padding:5px;flex-shrink:0}
       @media(prefers-color-scheme:dark) {
        .shell {--ink:#f2f5fc;--surface:#23262e;--faint:#171921;--border:#414653;--sub:#b3bed1;--blue:#8eb6ff;--soft:#293b5a;color-scheme:dark}
        footer.warn {color:#ffc795}
@@ -93,6 +110,15 @@
         <label id="remember" hidden><input id="cloud" type="checkbox">Use Azure across sites</label>
         <label><input id="auto" type="checkbox">Always translate Czech</label>
         <label><input id="skip" type="checkbox">Never on this site</label>
+        <section id="offer" class="quota" role="alert" hidden>
+          <strong>Azure quota used up</strong>
+          <p>Use this Mac on all sites until Azure is back? We’ll check once a day when you translate.</p>
+          <button id="accept" class="primary">Use Mac temporarily</button>
+          <button id="decline">Keep original</button>
+        </section>
+        <section id="paused" class="quota" hidden>
+          <strong>Azure paused</strong><button id="check">Check now</button>
+        </section>
         <footer role="status" aria-live="polite"></footer>
       </aside>
     </div>`;
@@ -114,24 +140,31 @@
   });
 
   function show() {
-    $('#remember').hidden = provider !== 'azure';
+    $('#remember').hidden = engine() !== 'azure';
+    $('#offer').hidden = !offer;
+    $('#paused').hidden = !retryAt;
+    $('#check').disabled = checking;
+    $('#check').textContent = checking ? 'Checking…' : 'Check now';
     root.querySelectorAll('[data-engine]').forEach(b =>
-      b.setAttribute('aria-pressed',String(provider===b.dataset.engine)));
+      b.setAttribute('aria-pressed',String(engine()===b.dataset.engine)));
     root.querySelectorAll('[data-target]').forEach(b =>
       b.setAttribute('aria-pressed', String(mode === b.dataset.target)));
     $('#badge').textContent = error ? '!' : mode ? mode.toUpperCase() + (preserved ? ' !' : '') : 'CS';
     $('#trigger').title = error || (preserved ? 'Check numbers and prices' : 'Vltava Translate');
     const footer = $('footer');
     footer.className = error || preserved ? 'warn' : '';
-    const source = provider === 'local' ? 'Offline on this Mac.' : 'Visible text goes to Microsoft in the EU.';
-    footer.textContent = error || [
+    const source = retryAt ? 'Translating on this Mac. Checks send a test word only.' :
+      provider === 'local' ? 'Offline on this Mac.' : 'Visible text goes to Microsoft in the EU.';
+    footer.hidden = offer;
+    footer.textContent = error || notice || [
       mode ? busy ? 'Translating…' : processed + ' translated.' : 'Choose a language to translate.',
       preserved ? preserved + ' kept in Czech. Check numbers and prices.' : source
     ].join(' ');
   }
 
   const messages = {
-    azure_limit:'Azure limit reached. Try later or choose On this Mac.',
+    azure_limit:'Azure quota used up.',
+    azure_busy:'Too many requests. Wait a moment, then select the language again.',
     azure_unavailable:'Run Start with Azure first, or choose On this Mac.',
     azure_auth:'Check your Azure key and region in the helper.',
     azure_error:'Azure is unreachable. Check your connection and retry.',
@@ -141,27 +174,61 @@
     offline:'Open Start Local on your Mac, then select the language again.'
   };
 
-  function send(texts, target) {
+  function request(path, payload) {
     return new Promise((resolve,reject) => {
       const fail = () => reject(new Error('offline'));
       const finish = response => {
         try {
           const data = JSON.parse(response.responseText);
-          if (response.status !== 200 || !Array.isArray(data.translations) ||
-              data.translations.length !== texts.length) {
-            reject(new Error(data.error || 'blocked'));
-          } else resolve(data);
+          if (response.status !== 200) reject(new Error(data.error || 'blocked'));
+          else resolve(data);
         } catch { fail(); }
       };
-      activeRequest = GM.xmlHttpRequest({
-        method:'POST',url:'http://127.0.0.1:17831/translate',
+      const req = GM.xmlHttpRequest({
+        method:'POST',url:'http://127.0.0.1:17831/' + path,
         headers:{'Content-Type':'application/json','X-Czech-Pages':'1'},
-        timeout:50000, data:JSON.stringify({provider,target,texts}),
+        timeout:50000, data:JSON.stringify(payload),
         onload:finish, onerror:fail, ontimeout:fail, onabort:fail
       });
-      activeRequest?.catch?.(fail);
+      if (path === 'translate') activeRequest = req;
+      req?.catch?.(fail);
     });
   }
+
+  async function checkQuota(manual, run) {
+    if (checking || !retryAt) return;
+    checking = true;
+    show();
+    let failure = '';
+    try {
+      const result = await request('quota', {manual});
+      if (result.available !== true) failure = 'azure_error';
+    } catch (e) { failure = e.message || 'offline'; }
+    if (run !== epoch) return;
+    checking = false;
+    retryAt = failure ? Date.now() + day : 0;
+    notice = failure === 'azure_limit' ? 'Quota still exhausted. Using this Mac.' :
+      failure ? 'Could not verify Azure. Still using this Mac.' : '';
+    await GM.setValue('azureRetryAt', retryAt);
+    if (run !== epoch) return;
+    if (manual && !failure && provider === 'azure') start(mode);
+    else show();
+  }
+
+  $('#accept').onclick = async e => {
+    if (!e.isTrusted || !offer) return;
+    const run = epoch;
+    offer = false;
+    retryAt = Date.now() + day;
+    await GM.setValue('azureRetryAt', retryAt);
+    if (run === epoch) start(mode);
+  };
+  $('#decline').onclick = e => {
+    if (e.isTrusted && offer) start('');
+  };
+  $('#check').onclick = e => {
+    if (e.isTrusted) void checkQuota(true, epoch);
+  };
 
   const exclude = 'script,style,noscript,template,textarea,input,select,option,pre,code,kbd,samp,svg,math,iframe,[hidden],[aria-hidden="true"],[translate="no"],.notranslate,[contenteditable]:not([contenteditable="false"]),[role="textbox"]';
   const sources = new Map();
@@ -215,28 +282,49 @@
     timer = undefined;
     if (busy || !mode || error || document.hidden) return;
     const run = epoch;
-    const key = text => provider + ':' + mode + ':' + text;
-    const batch = new Map();
-    let size = 0;
-    for (const node of pending) {
-      pending.delete(node);
-      if (!current(node) || sources.get(node)?.applied === node.data) continue;
-      const before = node.data;
-      const text = before.trim();
-      if (!text || text.length > 4000) continue;
-      const cached = cache.get(key(text));
-      if (cached) { apply(node,before,cached); continue; }
-      if (!batch.has(text)) { batch.set(text,[]); size += text.length; }
-      batch.get(text).push([node,before]);
-      if (batch.size >= 24 || size >= 1600) break;
-    }
-    if (!batch.size) { show(); return; }
     busy=true;
-    show();
-    const texts = [...batch.keys()];
     try {
-      const data = await send(texts,mode);
+      // Read shared state again when a tab that was already open needs more text.
+      if (provider === 'azure' || retryAt) {
+        const [shared, allowed] = await Promise.all([
+          GM.getValue('azureRetryAt', 0),
+          followsCloud ? GM.getValue('cloud', false) : true
+        ]);
+        if (run !== epoch) return;
+        if (!allowed) {
+          provider = 'local';
+          followsCloud = $('#cloud').checked = false;
+        }
+        retryAt = Number(shared) || 0;
+        if (!retryAt) notice = '';
+        if (retryAt && Date.now() >= retryAt) {
+          await checkQuota(false, run);
+          if (run !== epoch) return;
+        }
+      }
+      const selected = engine();
+      const key = text => selected + ':' + mode + ':' + text;
+      const batch = new Map();
+      let size = 0;
+      for (const node of pending) {
+        pending.delete(node);
+        if (!current(node) || sources.get(node)?.applied === node.data) continue;
+        const before = node.data;
+        const text = before.trim();
+        if (!text || text.length > 4000) continue;
+        const cached = cache.get(key(text));
+        if (cached) { apply(node,before,cached); continue; }
+        if (!batch.has(text)) { batch.set(text,[]); size += text.length; }
+        batch.get(text).push([node,before]);
+        if (batch.size >= 24 || size >= 1600) break;
+      }
+      if (!batch.size) return;
+      show();
+      const texts = [...batch.keys()];
+      const data = await request('translate', {provider:selected, target:mode, texts});
       if (epoch !== run) return;
+      if (!Array.isArray(data.translations) || data.translations.length !== texts.length)
+        throw new Error('blocked');
       texts.forEach((text,i) => {
         const result = {text:data.translations[i], kept:data.preserved?.includes(i)};
         if (typeof result.text !== 'string') throw new Error('blocked');
@@ -246,6 +334,7 @@
       });
     } catch (e) {
       if (epoch !== run) return;
+      offer = e.message === 'azure_limit' && provider === 'azure' && !retryAt;
       error=messages[e.message] || 'Translation failed. Select a language to retry.';
       panel(true);
     } finally {
@@ -272,7 +361,8 @@
       if (node.isConnected && node.data === item.applied) node.data=item.original;
     }
     sources.clear();
-    error='';
+    error=notice='';
+    offer=checking=false;
     busy=false;
     mode=next;
     preserved=processed=0;
@@ -352,15 +442,26 @@
     b.onclick = e => {
       if (!e.isTrusted) return;
       provider=b.dataset.engine;
+      followsCloud = false;
+      if (provider === 'azure' && retryAt) {
+        void checkQuota(true, epoch);
+        return;
+      }
       if (provider === 'local') {
         $('#cloud').checked=false;
         void GM.setValue('cloud', false);
+        if (retryAt) {
+          retryAt = 0;
+          void GM.setValue('azureRetryAt', 0);
+        }
       }
       start(mode);
     };
   });
   $('#cloud').onchange = e => {
-    if (e.isTrusted) void GM.setValue('cloud', $('#cloud').checked);
+    if (!e.isTrusted) return;
+    followsCloud = $('#cloud').checked;
+    void GM.setValue('cloud', followsCloud);
   };
   start(savedAuto && isCzech && !savedSkip ? preferred : '');
 })();

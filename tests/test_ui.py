@@ -27,10 +27,17 @@ window.GM={
   async setValue(key,value){localStorage.setItem(key,JSON.stringify(value));},
   xmlHttpRequest(options){
     const data=JSON.parse(options.data);
+    if(options.url.endsWith('/quota')){
+      (window.probes??=[]).push(data);
+      const error=window.probeError;
+      const reply=()=>options.onload({status:error?429:200,responseText:JSON.stringify(error?{error}:{available:true})});
+      if(window.holdProbe) window.finishProbe=reply; else reply();
+      return;
+    }
     window.requests.push(data);
     if(window.real) return window.transport(options.data).then(r=>options.onload({status:200,responseText:r}));
-    const answer=window.fail?{error:'azure_limit'}:{translations:data.texts.map(t=>data.target+' '+t)};
-    const reply=()=>options.onload({status:window.fail?429:200,responseText:JSON.stringify(answer)});
+    const answer=window.fail && data.provider==='azure'?{error:window.fail===true?'azure_limit':window.fail}:{translations:data.texts.map(t=>data.target+' '+t)};
+    const reply=()=>options.onload({status:answer.error?429:200,responseText:JSON.stringify(answer)});
     if(window.slow) window.release=reply; else reply();
   }
 };
@@ -98,11 +105,11 @@ def test_visibility_restore_and_switch(page):
     assert page.evaluate("requests.length") == count
     page.evaluate("document.querySelector('#one').textContent='New price'")
     expect(page.locator("#one")).to_have_text("ru New price")
-    page.locator("section").scroll_into_view_if_needed()
-    expect(page.locator("section")).to_have_text("ru Below the fold")
+    page.locator("body > section").scroll_into_view_if_needed()
+    expect(page.locator("body > section")).to_have_text("ru Below the fold")
     button(page, "Original").click()
     expect(page.locator("#one")).to_have_text("New price")
-    expect(page.locator("section")).to_have_text("Below the fold")
+    expect(page.locator("body > section")).to_have_text("Below the fold")
 
 
 def test_auto_and_site(page):
@@ -142,7 +149,7 @@ def test_azure_failure(page):
     page.evaluate("window.fail=true")
     button(page, "Azure").click()
     button(page, "Russian").click()
-    expect(page.get_by_text("Azure limit reached.", exact=False)).to_be_visible()
+    expect(page.get_by_text("Azure quota used up", exact=True)).to_be_visible()
     assert page.evaluate("requests.every(r=>r.provider==='azure')")
 
 
@@ -226,3 +233,198 @@ def test_screens(page, width, scheme):
     box = panel.bounding_box()
     assert box and 0 <= box["x"] < box["x"] + box["width"] <= width
     page.screenshot(path=f"work/{width}-{scheme}.png")
+
+
+def quota_prompt(page, cloud=True):
+    page.evaluate("window.fail='azure_limit'")
+    install(page)
+    open_panel(page)
+    button(page, "Azure").click()
+    if cloud:
+        page.get_by_label("Use Azure across sites").check()
+    button(page, "English").click()
+    expect(button(page, "Use Mac temporarily")).to_be_visible(timeout=1200)
+    assert page.evaluate("requests.map(r=>r.provider)") == ["azure"]
+
+
+def test_quota_consent_and_global_pause(page):
+    quota_prompt(page)
+    button(page, "Use Mac temporarily").click()
+    expect(page.locator("#one")).to_have_text("en Welcome")
+    assert page.evaluate("requests.map(r=>r.provider)") == ["azure", "local"]
+    assert page.evaluate("JSON.parse(localStorage.cloud)") is True
+    assert page.evaluate("Number(localStorage.azureRetryAt||0)-Date.now()") > 86_390_000
+    page.get_by_label("Always translate Czech").check()
+    page.reload()
+    install(page)
+    expect(page.locator("#one")).to_have_text("en Welcome")
+    assert page.evaluate("requests.map(r=>r.provider)") == ["local"]
+    assert not page.evaluate("window.probes")
+    open_panel(page)
+    button(page, "Original").click()
+    expect(page.locator("#one")).to_have_text("Welcome")
+    page.get_by_label("Never on this site").check()
+    page.evaluate("localStorage.azureRetryAt='1'")
+    page.reload()
+    install(page)
+    page.wait_for_timeout(120)
+    assert not page.evaluate("window.probes || requests.length")
+
+
+def test_decline_keeps_original(page):
+    quota_prompt(page)
+    button(page, "Keep original").click()
+    expect(button(page, "Original")).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("#one")).to_have_text("Welcome")
+    assert not page.evaluate("Number(localStorage.azureRetryAt||0)")
+    assert page.evaluate("requests.length") == 1
+
+
+def test_manual_check_preserves_one_page_opt_in(page):
+    quota_prompt(page, False)
+    button(page, "Use Mac temporarily").click()
+    expect(page.locator("#one")).to_have_text("en Welcome")
+    page.evaluate("window.probeError='azure_limit'")
+    button(page, "Check now").click()
+    expect(page.get_by_role("status")).to_contain_text("still")
+    expect(page.locator("#one")).to_have_text("en Welcome")
+    assert page.evaluate("requests.length") == 2
+    page.evaluate("window.probeError=null;window.fail=false")
+    button(page, "Check now").click()
+    page.wait_for_function("requests.length===3")
+    assert page.evaluate("probes") == [{"manual": True}] * 2
+    assert page.evaluate("requests.at(-1).provider") == "azure"
+    assert not page.evaluate("Number(localStorage.azureRetryAt||0)")
+    page.reload()
+    install(page)
+    open_panel(page)
+    expect(button(page, "On this Mac")).to_have_attribute("aria-pressed", "true")
+
+
+@pytest.mark.parametrize(
+    "reason", ["azure_limit", "azure_auth", "azure_busy", "azure_error", None]
+)
+def test_daily_check(page, reason):
+    page.evaluate(
+        """error=>{
+        window.probeError=error;
+        Object.assign(localStorage,{auto:true,cloud:true,azureRetryAt:1});
+    }""",
+        reason,
+    )
+    install(page)
+    expect(page.locator("#one")).to_have_text("ru Welcome")
+    assert page.evaluate("window.probes") == [{"manual": False}]
+    assert page.evaluate("requests.map(r=>r.provider)") == [
+        "local" if reason else "azure"
+    ]
+    if reason:
+        assert page.evaluate("Number(localStorage.azureRetryAt||0)>Date.now()")
+        page.locator("body > section").scroll_into_view_if_needed()
+        expect(page.locator("body > section")).to_have_text("ru Below the fold")
+        assert page.evaluate("probes.length") == 1
+    else:
+        assert not page.evaluate("Number(localStorage.azureRetryAt||0)")
+
+
+def test_late_probe_cannot_translate_restored_page(page):
+    page.evaluate(
+        "Object.assign(localStorage,{auto:true,cloud:true,azureRetryAt:1});window.holdProbe=true"
+    )
+    install(page)
+    page.wait_for_function("!!window.finishProbe", timeout=1200)
+    open_panel(page)
+    button(page, "Original").click()
+    page.evaluate("finishProbe()")
+    page.wait_for_timeout(120)
+    assert not page.evaluate("requests.length")
+    expect(page.locator("#one")).to_have_text("Welcome")
+
+
+@pytest.mark.parametrize("code", ["azure_busy", "azure_auth", "azure_error"])
+def test_other_failures_never_pause(page, code):
+    page.evaluate("code=>window.fail=code", code)
+    install(page)
+    open_panel(page)
+    button(page, "Azure").click()
+    button(page, "Russian").click()
+    expect(button(page, "Vltava Translate")).to_have_text("!")
+    expect(button(page, "Use Mac temporarily")).not_to_be_visible()
+    if code == "azure_busy":
+        expect(page.get_by_role("status")).to_contain_text("Too many requests")
+    assert not page.evaluate("Number(localStorage.azureRetryAt||0)")
+
+
+def test_existing_tab_sees_pause_and_recovery(page):
+    page.evaluate("Object.assign(localStorage,{auto:true,cloud:true})")
+    install(page)
+    expect(page.locator("#one")).to_have_text("ru Welcome")
+    page.evaluate("localStorage.azureRetryAt=Date.now()+86000000")
+    page.locator("body > section").scroll_into_view_if_needed()
+    expect(page.locator("body > section")).to_have_text("ru Below the fold")
+    assert page.evaluate("requests.at(-1).provider") == "local"
+    page.evaluate(
+        "localStorage.azureRetryAt=0;document.querySelector('section').textContent='Updated'"
+    )
+    expect(page.locator("body > section")).to_have_text("ru Updated")
+    assert page.evaluate("requests.at(-1).provider") == "azure"
+
+
+@pytest.mark.parametrize(
+    "width,scheme", [(1280, "light"), (390, "light"), (1280, "dark"), (390, "dark")]
+)
+def test_quota_screens(page, width, scheme):
+    page.set_viewport_size({"width": width, "height": 780})
+    page.emulate_media(color_scheme=scheme)
+    quota_prompt(page)
+    for state in ("quota", "paused"):
+        if state == "paused":
+            button(page, "Use Mac temporarily").click()
+            expect(page.locator("#one")).to_have_text("en Welcome")
+        panel = page.get_by_role("dialog")
+        box = panel.bounding_box()
+        assert box and 0 <= box["x"] < box["x"] + box["width"] <= width
+        assert panel.evaluate(
+            "e=>e.scrollWidth<=e.clientWidth && e.scrollHeight<=e.clientHeight"
+        )
+        page.screenshot(path=f"work/{state}-{width}-{scheme}.png")
+
+
+def test_daily_probe_does_not_expand_one_page_consent(page):
+    # A previous page requested temporary local mode without permanent Azure opt-in.
+    page.evaluate("Object.assign(localStorage,{auto:true,cloud:false,azureRetryAt:1})")
+    install(page)
+    expect(page.locator("#one")).to_have_text("ru Welcome")
+    assert page.evaluate("window.probes") == [{"manual": False}]
+    assert page.evaluate("requests.map(r=>r.provider)") == ["local"]
+    assert not page.evaluate("Number(localStorage.azureRetryAt||0)")
+    assert page.evaluate("localStorage.cloud") == "false"
+
+
+def test_choose_permanent_local_ends_pause(page):
+    page.evaluate(
+        "Object.assign(localStorage,{auto:true,cloud:true,azureRetryAt:Date.now()+360000})"
+    )
+    install(page)
+    open_panel(page)
+    button(page, "On this Mac").click()
+    expect(button(page, "Check now")).not_to_be_visible(timeout=1200)
+    assert page.evaluate("localStorage.cloud") == "false"
+    assert not page.evaluate("Number(localStorage.azureRetryAt||0)")
+    page.reload()
+    install(page)
+    expect(page.locator("#one")).to_have_text("ru Welcome")
+    assert page.evaluate("requests.map(r=>r.provider)") == ["local"]
+    assert not page.evaluate("window.probes")
+
+
+def test_existing_tab_respects_disabled_cloud_preference(page):
+    page.evaluate(
+        "Object.assign(localStorage,{auto:true,cloud:true,azureRetryAt:Date.now()+360000})"
+    )
+    install(page)
+    expect(page.locator("#one")).to_have_text("ru Welcome")
+    page.evaluate("Object.assign(localStorage,{cloud:false,azureRetryAt:0})")
+    page.locator("body > section").scroll_into_view_if_needed()
+    expect(page.locator("body > section")).to_have_text("ru Below the fold")
+    assert page.evaluate("requests.map(r=>r.provider)") == ["local", "local"]

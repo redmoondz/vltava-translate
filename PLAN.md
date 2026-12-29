@@ -14,5 +14,9 @@ Meet the cases in SPECS.md. Include a launch command, install notes, a results t
 7. Assist with the Userscripts and Azure setup. Keep any credentials under the user's control and document verification limits.
 8. Use the existing Vltava Translate repository name, support private Azure configuration, move the project to ~/projects/vltava-translate and verify the rebuilt environment.
 
+9. Recheck F0 pricing and API codes. Calibrate on five inputs, compare identical batches for each target, and check Alza, PID and gov.cz in isolated WebKit. Record process metrics, measured input usage and translation errors.
+10. Write failing bridge and WebKit tests for quota identification, consent, shared state, daily recovery, overrides, and restoration.
+11. Implement the quota check and temporary on-device controls. Verify all branches with synthetic failures, four screenshots, real sites, the full quality gate and diff review. Commit and merge locally.
+
 ## Verification record
 The offline route uses direct OPUS for both targets. A test revealed a currency error, so the helper checks numeric output and flags preserved text. The model exits after 20 seconds of inactivity. Local API, process, WebKit and live site tests passed. The Azure API remains subject to resource setup and real credential validation.
