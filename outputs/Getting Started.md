@@ -1,12 +1,15 @@
 # Vltava Translate for Safari
 
-## First run on this Mac
+## First run
 
-1. Install [Userscripts by Justin Wasack](https://apps.apple.com/cz/app/userscripts/id1463298887?platform=mac). This free Safari extension hosts the script. It does not provide the translation engine.
-2. Open Userscripts. Use its script folder selector to choose this project's **outputs** folder, or copy **VltavaTranslate.user.js** into its current scripts folder in Finder. Copy only the script if you already use other scripts. Keep the two launch commands in this project's outputs folder.
-3. In Safari > Settings > Extensions enable Userscripts. Grant access to the sites you want translated and allow 127.0.0.1 if prompted. Open the Userscripts toolbar popup once to refresh its script list. Check that Vltava Translate is enabled. Reload any page that was already open.
-4. Double-click **Start Local.command**. Leave its Terminal window open. The local process binds only to 127.0.0.1 on port 17831. Use Control-C to stop. There is no login item.
-5. Visit [Prague public transport](https://pid.cz/jizdne-a-tarif/). Click the CS pill at the top right and choose Russian or English. Original restores the page without a reload. Escape closes the panel. If the pill covers a control, scroll the page or disable the script for that site.
+1. Install the free [Userscripts extension](https://apps.apple.com/app/userscripts/id1463298887) and open it once. In Safari → Settings → Extensions, enable Userscripts for the sites you want to translate.
+2. [Download the Apple silicon ZIP](https://github.com/redmoondz/vltava-translate/releases/download/v0.2.0-beta.1/Vltava-Translate-0.2.0-beta.1-arm64.zip), unzip it, move **Vltava Translate** to Applications and open it.
+3. Click **Install for Safari**. If you already use a custom Userscripts folder, choose **Choose folder…** instead. Open the Userscripts toolbar menu once, wait for it to load, then reload a [Czech page](https://pid.cz/jizdne-a-tarif/).
+4. Click **CS** on the page and select Russian or English. Click **Original** to switch back. Closing the setup window keeps the app in the menu bar.
+
+This beta requires Apple silicon and macOS 14 or newer. It is locally signed without Apple notarization. If macOS blocks launch, check the download source and follow [Apple's instructions](https://support.apple.com/en-us/102445) only if you trust the build.
+
+If the app cannot access the default folder, use **Choose folder…** and select the folder shown in Userscripts. If another version of the script exists there, move it aside before installing. No unrelated scripts are replaced. Only run one helper at a time.
 
 ## Reading
 
@@ -20,10 +23,10 @@
 ## Optional Microsoft Translator F0
 
 1. Open [Create a Translator resource](https://portal.azure.com/#create/Microsoft.CognitiveServicesTextTranslation) and sign in. You need an active Azure subscription. New account setup may require a phone and card. Read the [account terms](https://azure.microsoft.com/en-us/pricing/purchase-options/azure-account) before activating a billing plan.
-2. Choose the standalone Translator resource, a subscription and a resource group. Suggested group name is **vltava-translate**. Use **West Europe** if offered or **Global**, a unique resource name and **Free F0**. Verify the review screen before selecting Create. If only S1 is offered, stop and check for an existing F0 resource. One F0 resource is available per subscription.
+2. Choose the standalone Translator resource, a subscription and a resource group. Suggested group name is **vltava-translate**. Use **Global**, a unique resource name and **Free F0**. Verify the review screen before selecting Create. If only S1 is offered, stop and check for an existing F0 resource. One F0 resource is available per subscription.
 3. After deployment open the resource's **Keys and Endpoint** page. Keep the key private. Never paste the key into chat, web pages, the userscript, logs or Git.
-4. Save the key under `AZURE_TRANSLATOR_KEY` in the private `.env` file at the project root. For a regional resource set `AZURE_TRANSLATOR_REGION` to its region code, for example `westeurope`. Leave the region blank for Global. Keep this file outside the Userscripts folder. Environment variables take precedence. Stop the offline launcher with Control-C and open **Start with Azure.command**. Restart it after editing the file. Without a configured key it prompts in Terminal. **Start Local.command** always ignores the Azure configuration.
-5. On the public PID test page choose Azure, then Russian. Confirm the result before enabling any automatic cloud setting. Azure mode uses the [European data endpoint](https://learn.microsoft.com/en-us/azure/ai-services/translator/region-support). The app does not change your subscription. If you update from an older version, restart the helper, refresh Userscripts and reload your tabs. Replace any separately copied script with the new version.
+4. For this beta's key-only setup, create a **Global** Translator resource. Enter its API key in the app and click **Connect**. Keys entered here are stored in macOS Keychain. Use **Change key** to replace one or **Disconnect** to remove it. Choosing a key does not enable translation across sites.
+5. On the public PID test page choose Azure, then Russian. Confirm the result before enabling any automatic cloud setting. Azure mode uses the [European data endpoint](https://learn.microsoft.com/en-us/azure/ai-services/translator/region-support). The app does not change your subscription.
 
 F0 stops at 2 million characters per subscription month. S1 charges from the first character after switching. The helper does not know your resource tier. Verify F0 in the portal and check usage there. Each target is billed separately. [Microsoft FAQ](https://www.microsoft.com/en-us/translator/business/faq/) · [Resource guide](https://learn.microsoft.com/en-us/azure/ai-services/translator/how-to/create-translator-resource)
 
@@ -34,7 +37,7 @@ If Microsoft returns [error 403001](https://learn.microsoft.com/en-us/azure/ai-s
 - **Use Mac temporarily** continues in the same language with OPUS on this Mac. The pause applies across sites. The previous Azure preference, automatic translation and site exceptions stay in place.
 - **Keep original** restores the current page. No temporary preference is saved.
 
-Keep **Start with Azure.command** running. It can translate locally during the pause. The next translation at least 24 hours later checks Azure with a fixed three-character test word. No page text goes into this check. There are no scheduled background requests. **Check now** requests an earlier check. A successful response restores the previous engine preference. A one-page Azure selection stays limited to that page. Other open tabs refresh their choice when they need new text. A failed check keeps translation local.
+Leave Vltava Translate running in the menu bar. It can translate locally during the pause. The next translation at least 24 hours later checks Azure with a fixed three-character test word. No page text goes into this check. There are no scheduled background requests. **Check now** requests an earlier check. A successful response restores the previous engine preference. A one-page Azure selection stays limited to that page. Other open tabs refresh their choice when they need new text. A failed check keeps translation local.
 
 To stay local indefinitely select **On this Mac**. This clears the saved cloud preference and stops the temporary checks. HTTP 429 means too many requests. Wait and select the language again. Authentication failures and throttling never trigger a monthly pause.
 
@@ -44,4 +47,4 @@ With Azure selected, readable page text may include personal information even if
 
 The local HTTP interface rejects ordinary browser origins and has no cross-origin permission. It is intended for a trusted, single-user Mac. Other native processes on this account may still call it. Quit the Azure helper when not in use.
 
-If the helper is unavailable, check the Terminal window and the Userscripts website permissions. Only run one helper at a time. If translations look stale, choose Original and reload the page. Uninstall by stopping the helper and removing the script from Userscripts. No Apple system files were modified.
+If the helper is unavailable, open Vltava Translate in the menu bar and choose **Restart Helper**. Check Userscripts website permissions and allow the local connection if prompted. If translations look stale, choose Original and reload the page. To uninstall, disconnect Azure, quit the menu app, remove the script from Userscripts and move the application to Trash.

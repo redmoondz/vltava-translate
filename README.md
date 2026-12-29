@@ -1,26 +1,25 @@
 # Vltava Translate
 
-**Czech pages, in your language — local-first translation for Safari on Apple silicon.**
+Translate Czech websites into Russian or English in Safari. The menu bar app includes both offline models. It needs no terminal, package manager or additional Python installation.
 
-Vltava combines a Safari userscript with a loopback translation helper. Translate Czech pages into Russian or English using on-device models, or explicitly choose the optional Azure Translator backend.
+## Install the Mac beta
 
-## Highlights
+1. Install the free [Userscripts extension](https://apps.apple.com/app/userscripts/id1463298887) and open it once. In Safari → Settings → Extensions, enable Userscripts for the sites you want to translate.
+2. [Download the Apple silicon ZIP](https://github.com/redmoondz/vltava-translate/releases/download/v0.2.0-beta.1/Vltava-Translate-0.2.0-beta.1-arm64.zip), unzip it, move **Vltava Translate** to Applications and open it.
+3. Click **Install for Safari**. If you already use a custom Userscripts folder, choose **Choose folder…** instead. Open the Userscripts toolbar menu once, wait for it to load, then reload a [Czech page](https://pid.cz/jizdne-a-tarif/).
+4. Click **CS** on the page and select Russian or English. Click **Original** to switch back. Closing the setup window keeps the app in the menu bar.
 
-**Local-first.** On-device inference is the default. Azure is opt-in. If the free quota runs out, choose temporary on-device translation until Azure is available again.
+This beta requires Apple silicon and macOS 14 or newer. It is locally signed without Apple notarization. If macOS blocks launch, check the download source and follow [Apple's instructions](https://support.apple.com/en-us/102445) only if you trust the build.
 
-**In control.** Choose translation per site, translate on demand, and restore the original text.
+<img src="macos/Setup.png" alt="Vltava Translate setup with Install for Safari and one optional API key field" width="430">
 
-**Built for browsing.** Dynamic content is handled as you scroll; form inputs and editable text are excluded.
+**Optional Azure.** Enter your global Azure Translator API key in the app and click **Connect**. The app stores the key in macOS Keychain. Select **Azure** on a page to use it. If the free quota runs out, Vltava offers temporary translation on your Mac.
 
-## Getting started
+[Setup and privacy](outputs/Getting%20Started.md) · [M5 measurements](outputs/M5%20Benchmark.md) · [Third-party notices](macos/Notices.md)
 
-Follow the [setup guide](outputs/Getting%20Started.md) and explore the [Mac results](outputs/M5%20Benchmark.md). The launchers depend on this directory's `.venv` and models; keep them together.
+## Development
 
-See the [specification](SPECS.md) and [implementation plan](PLAN.md) for details.
-
-For Azure, use the untracked project-root `.env` file with `AZURE_TRANSLATOR_KEY` and `AZURE_TRANSLATOR_REGION`. Leave the region blank for Global. Run `outputs/Start with Azure.command` after saving changes. The offline launcher does not use this file.
-
-> WebKit checks exercised both local and live Azure translation on three public sites. Free-quota exhaustion was simulated. The installed Safari extension and site permissions still need a separate check.
+The commands below are for building from source. The beta includes everything needed at runtime except the free Userscripts extension. See the [specification](SPECS.md) and [implementation plan](PLAN.md) for details.
 
 ## Rebuild
 
@@ -41,3 +40,9 @@ unzip -j work/enru.zip '*/model/*' '*/sentencepiece.model' -d models/enru
 ```
 
 Run `uv run ruff check .`, `uv run ruff format --check .`, `uv run pyright`, and `uv run pytest`. The optional `uv run pytest tests/live_sites.py` opens public sites in isolated contexts and uses local inference only.
+
+## Package and verify
+
+Use Apple silicon, macOS 14 or newer, Swift with the macOS SDK, uv and the two converted model directories. Run `./macos/build.sh`. It verifies the upstream runtime and license downloads, assembles and signs the app, and prints the ZIP path and SHA-256. The OPUS model directories are the only required models for the ZIP.
+
+Quit any running Vltava helper first. Run `VLTAVA_ZIP=/path/to/archive.zip uv run pytest tests/release.py` to check clean extraction, the payload, a repeated script install, startup, both offline translations, shutdown and code signing. Standard development launchers in outputs work separately with the local environment. The optional source launcher reads an untracked project-root configuration file. Never include a key in the userscript or in a release.
