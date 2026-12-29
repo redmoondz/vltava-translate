@@ -11,6 +11,8 @@ Send only text to the selected backend. Omit form entries, editable content, scr
 - HTTP POST /translate at 127.0.0.1:17831. Private custom header, JSON with provider local or azure, target ru or en and a bounded texts array. Return ordered translations or a sanitized error. No browser CORS access. Azure uses an environment key and optional resource region.
 - Benchmark on this Mac with the same Czech inputs per route from public Alza, PID and gov.cz examples. Compare compact Argos, using English as pivot for Russian, with direct OPUS-MT. Measure wall time, process CPU, peak RSS and macOS process energy when available. Do not infer battery percentage. Azure testing requires a configured F0 resource.
 
+The worker exits after 20 idle seconds. The helper stays open until stopped by the user. Local is the default. Cloud selection is page-specific unless the user enables the cross-site option. Automatic translation requires a Czech language tag. A .cz domain also offers manual translation. The local guard makes no guarantee of semantic accuracy.
+
 ## Acceptance cases
 | Case | Expected |
 |---|---|

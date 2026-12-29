@@ -12,3 +12,6 @@ Meet the cases in SPECS.md. Include a launch command, install notes, a results t
 5. Implement the Userscripts controls, viewport scheduling and restore behavior.
 6. Verify through WebKit and the real helper. Review screenshots, lint, formatting, types, tests and diff. Commit and merge locally.
 7. Assist with the Userscripts and Azure setup. Keep any credentials under the user's control and document verification limits.
+
+## Verification record
+The offline route uses direct OPUS for both targets. A test revealed a currency error, so the helper checks numeric output and flags preserved text. The model exits after 20 seconds of inactivity. Local API, process, WebKit and live site tests passed. The Azure API remains subject to resource setup and real credential validation.
