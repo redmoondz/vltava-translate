@@ -1,7 +1,24 @@
-# Czech Pages
-Czech page translation for Safari on Apple silicon. The personal installation lives in this folder. See [the specification](SPECS.md) and [the implementation plan](PLAN.md).
+# Vltava Translate
 
-Use the [setup guide](outputs/Getting%20Started.md) or inspect the [Mac results](outputs/M5%20Benchmark.md). The launchers depend on this directory's .venv and models. Keep them together.
+**Czech pages, in your language — local-first translation for Safari on Apple silicon.**
+
+Vltava combines a Safari userscript with a loopback translation helper. Translate Czech pages into Russian or English using on-device models, or explicitly choose the optional Azure Translator backend.
+
+## Highlights
+
+**Local-first.** On-device inference is the default; Azure is opt-in.
+
+**In control.** Choose translation per site, translate on demand, and restore the original text.
+
+**Built for browsing.** Dynamic content is handled as you scroll; form inputs and editable text are excluded.
+
+## Getting started
+
+Follow the [setup guide](outputs/Getting%20Started.md) and explore the [Mac results](outputs/M5%20Benchmark.md). The launchers depend on this directory's `.venv` and models; keep them together.
+
+See the [specification](SPECS.md) and [implementation plan](PLAN.md) for details.
+
+> **Status:** Early-stage. WebKit checks exercised the local helper; the Userscripts extension, Safari permissions, and live Azure F0 still need verification on the target Mac.
 
 ## Rebuild
 
