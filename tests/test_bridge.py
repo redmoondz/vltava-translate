@@ -1,4 +1,5 @@
 import json
+import os
 from email.message import Message
 from http.client import HTTPConnection
 from threading import Thread
@@ -7,6 +8,56 @@ from urllib.error import HTTPError
 import pytest
 
 import bridge
+
+
+@pytest.fixture
+def config_dir(tmp_path, monkeypatch):
+    monkeypatch.setattr(bridge, "ROOT", tmp_path)
+    monkeypatch.delenv("AZURE_TRANSLATOR_KEY", raising=False)
+    monkeypatch.delenv("AZURE_TRANSLATOR_REGION", raising=False)
+    monkeypatch.delenv("UNRELATED_SETTING", raising=False)
+    (tmp_path / ".env").write_text(
+        'AZURE_TRANSLATOR_KEY="test-value"\n'
+        "AZURE_TRANSLATOR_REGION=WestEurope\nUNRELATED_SETTING=ignore\n"
+    )
+    return tmp_path
+
+
+def test_azure_reads_only_selected_settings(config_dir, monkeypatch, capsys):
+    monkeypatch.chdir(config_dir.parent)
+    bridge.configure_azure(True)
+    assert os.environ["AZURE_TRANSLATOR_KEY"] == "test-value"
+    assert os.environ["AZURE_TRANSLATOR_REGION"] == "westeurope"
+    assert "UNRELATED_SETTING" not in os.environ
+    captured = capsys.readouterr()
+    assert "test-value" not in captured.out + captured.err
+
+
+def test_offline_never_enables_azure(config_dir, monkeypatch):
+    monkeypatch.setenv("AZURE_TRANSLATOR_KEY", "inherited-test-value")
+    bridge.configure_azure(False)
+    assert not os.getenv("AZURE_TRANSLATOR_KEY")
+    assert not os.getenv("AZURE_TRANSLATOR_REGION")
+
+
+def test_shell_settings_override_file(config_dir, monkeypatch):
+    monkeypatch.setenv("AZURE_TRANSLATOR_KEY", "shell-test-value")
+    monkeypatch.setenv("AZURE_TRANSLATOR_REGION", "global")
+    bridge.configure_azure(True)
+    assert os.environ["AZURE_TRANSLATOR_KEY"] == "shell-test-value"
+    assert os.getenv("AZURE_TRANSLATOR_REGION", "") in ("", "global")
+
+
+@pytest.mark.parametrize("exists", [True, False])
+def test_blank_config_keeps_secure_prompt(config_dir, monkeypatch, exists):
+    env_file = config_dir / ".env"
+    if exists:
+        env_file.write_text("AZURE_TRANSLATOR_KEY=\nAZURE_TRANSLATOR_REGION=\n")
+    else:
+        env_file.unlink()
+    monkeypatch.setattr(bridge.getpass, "getpass", lambda prompt: "")
+    bridge.configure_azure(True)
+    assert not os.getenv("AZURE_TRANSLATOR_KEY")
 
 
 def test_exited_process_is_reaped_without_another_request():

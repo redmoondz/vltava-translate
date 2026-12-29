@@ -13,6 +13,8 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
+from dotenv import dotenv_values
+
 HOST = "127.0.0.1"
 PORT = 17831
 ROOT = Path(__file__).resolve().parent
@@ -217,20 +219,36 @@ def make_server(port=PORT):
     return Server((HOST, port), Handler)
 
 
+def configure_azure(enabled: bool) -> None:
+    key_name, region_name = "AZURE_TRANSLATOR_KEY", "AZURE_TRANSLATOR_REGION"
+    if not enabled:
+        os.environ.pop(key_name, None)
+        os.environ.pop(region_name, None)
+        return
+    settings = dotenv_values(ROOT / ".env", interpolate=False)
+    key = (os.getenv(key_name) or settings.get(key_name) or "").strip()
+    region = (os.getenv(region_name, settings.get(region_name) or "")).strip().lower()
+    if not key:
+        print("Use a Translator F0 resource. Leave the key blank for offline mode.")
+        key = getpass.getpass("Translator key (hidden, session only): ").strip()
+        if key and not region:
+            region = input("Resource region (blank for global): ").strip().lower()
+    if key:
+        os.environ[key_name] = key
+        os.environ[region_name] = region
+    else:
+        os.environ.pop(key_name, None)
+
+
 def main():
     try:
         server = make_server()
     except OSError:
-        sys.exit("Cannot bind port 17831. Close any other Czech Pages window first.")
-    if "--azure" in sys.argv and not os.getenv("AZURE_TRANSLATOR_KEY"):
-        print("Use a Translator F0 resource. Leave the key blank for offline mode.")
-        key = getpass.getpass("Translator key (hidden, session only): ").strip()
-        if key:
-            os.environ["AZURE_TRANSLATOR_KEY"] = key
-            os.environ["AZURE_TRANSLATOR_REGION"] = (
-                input("Resource region (blank for global): ").strip().lower()
-            )
-    print("Czech Pages is ready. Keep this window open. Press Control-C to stop.")
+        sys.exit(
+            "Cannot bind port 17831. Close any other Vltava Translate window first."
+        )
+    configure_azure("--azure" in sys.argv)
+    print("Vltava Translate is ready. Keep this window open. Press Control-C to stop.")
     print(
         "Azure is available on request."
         if os.getenv("AZURE_TRANSLATOR_KEY")

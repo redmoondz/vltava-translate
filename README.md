@@ -18,6 +18,8 @@ Follow the [setup guide](outputs/Getting%20Started.md) and explore the [Mac resu
 
 See the [specification](SPECS.md) and [implementation plan](PLAN.md) for details.
 
+For Azure, use the untracked project-root `.env` file with `AZURE_TRANSLATOR_KEY` and `AZURE_TRANSLATOR_REGION`. Leave the region blank for Global. Run `outputs/Start with Azure.command` after saving changes. The offline launcher does not use this file.
+
 > **Status:** Early-stage. WebKit checks exercised the local helper; the Userscripts extension, Safari permissions, and live Azure F0 still need verification on the target Mac.
 
 ## Rebuild

@@ -7,7 +7,7 @@ from playwright.sync_api import expect, sync_playwright
 
 import bridge
 
-SCRIPT = Path("outputs/CzechPages.user.js")
+SCRIPT = Path("outputs/VltavaTranslate.user.js")
 EXAMPLE = """<!doctype html><html lang="cs"><meta charset="utf-8">
 <style>body{font:18px system-ui;margin:32px;background:#edf2f7;color:#233347}
 @media (prefers-color-scheme:dark){body{background:#13151a;color:#ddd}}
@@ -69,12 +69,12 @@ def button(page, name):
 
 
 def open_panel(page):
-    button(page, "Czech Pages").click()
+    button(page, "Vltava Translate").click()
 
 
 def install(page):
     page.add_script_tag(path=str(SCRIPT))
-    expect(button(page, "Czech Pages")).to_be_visible()
+    expect(button(page, "Vltava Translate")).to_be_visible()
 
 
 def test_visibility_restore_and_switch(page):
@@ -166,7 +166,7 @@ def test_azure_is_opt_in(page):
 def test_wrong_language(page):
     page.evaluate("document.documentElement.lang='de'")
     page.add_script_tag(path=str(SCRIPT))
-    expect(button(page, "Czech Pages")).to_have_count(0)
+    expect(button(page, "Vltava Translate")).to_have_count(0)
 
 
 def test_preserved_warning(page):
@@ -176,7 +176,7 @@ def test_preserved_warning(page):
     open_panel(page)
     button(page, "Russian").click()
     expect(page.get_by_role("status")).to_contain_text("kept in Czech")
-    expect(button(page, "Czech Pages")).to_contain_text("!")
+    expect(button(page, "Vltava Translate")).to_contain_text("!")
 
 
 def test_bridge_integration(page):

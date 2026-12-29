@@ -1,4 +1,4 @@
-# Czech Pages specification
+# Vltava Translate specification
 
 ## Scope and decisions
 Personal Safari on macOS, with a Userscripts script and a loopback translation helper. A visitor sees a button first. Remember an explicit choice to always translate Czech across sites, or never automatically translate this site. Start in Russian, allow English, show the original immediately, support manual translation, and process new visible content as the reader scrolls. A page may be translated in place. Keep existing controls, links and layout structure intact. Use English UI text.
@@ -23,6 +23,7 @@ The worker exits after 20 idle seconds. The helper stays open until stopped by t
 | Inputs, private text and layout | Exclude editable and hidden elements, preserve DOM and interaction |
 | Local mode | Both direct models operate offline, cleanup on idle or host exit |
 | Azure | EU HTTPS call with selected target, optional region, never expose key, handle quota without switching |
+| Configuration | Only Azure mode reads the project-root .env. Shell values override file settings. Blank or missing keys keep the hidden prompt. Offline mode ignores inherited credentials. |
 | Bad requests | Reject invalid origin, host, format, backend, target or size |
 | Price and number guard | Preserve the original and report an unverified fragment when numerals, a percent sign or a Czech currency marker are lost or changed |
 | Benchmark | Same samples, separate worker processes and startup vs warm figures |

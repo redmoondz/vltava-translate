@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name          Czech Pages
+// @name          Vltava Translate
 // @namespace     local.czechpages
-// @version       1.0.0
+// @version       1.1.0
 // @description   Read Czech sites in Russian or English with a private Mac helper.
 // @match         https://*/*
 // @match         http://*/*
@@ -78,12 +78,12 @@
       }
     </style>
     <div class="shell" lang="en" translate="no">
-      <button id="trigger" aria-label="Czech Pages" aria-expanded="false" title="Translate Czech">
+      <button id="trigger" aria-label="Vltava Translate" aria-expanded="false" title="Vltava Translate">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h12M8 2v3M5 8c1 3 3 5 6 7M12 5c-1 6-5 10-10 12M12 21l5-12 5 12M14 17h6"/></svg>
         <span id="badge">CS</span>
       </button>
       <aside role="dialog" aria-label="Translate Czech" hidden>
-        <header><span class="mark"></span>Translate Czech<button class="close" aria-label="Close"><svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18L18 6"/></svg></button></header>
+        <header><span class="mark"></span>Vltava Translate<button class="close" aria-label="Close"><svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18L18 6"/></svg></button></header>
         <div class="modes">
           <button data-target="">Original</button><button data-target="ru">Russian</button><button data-target="en">English</button>
         </div>
@@ -120,7 +120,7 @@
     root.querySelectorAll('[data-target]').forEach(b =>
       b.setAttribute('aria-pressed', String(mode === b.dataset.target)));
     $('#badge').textContent = error ? '!' : mode ? mode.toUpperCase() + (preserved ? ' !' : '') : 'CS';
-    $('#trigger').title = error || (preserved ? 'Check numbers and prices' : 'Translate Czech');
+    $('#trigger').title = error || (preserved ? 'Check numbers and prices' : 'Vltava Translate');
     const footer = $('footer');
     footer.className = error || preserved ? 'warn' : '';
     const source = provider === 'local' ? 'Offline on this Mac.' : 'Visible text goes to Microsoft in the EU.';
