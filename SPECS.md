@@ -20,6 +20,12 @@ The worker exits after 20 idle seconds. The helper stays open until stopped by t
 - On the next eligible translation after 24 hours, check the EU translation endpoint with a fixed three-character word. No page text, timer, background polling or assumption about a calendar reset. Serialize overlapping automatic probes. A manual check may run earlier. Only success ends the pause. Restore the previous preference and retranslate the active page if appropriate. Keep local reading available on any failure.
 - Run the same 15 public or constructed samples on Argos, direct OPUS and Azure for both targets. Also check each of the three public sites in fresh WebKit contexts. Use at most 22,000 Azure source characters. Keep page text out of logs, cache only hashed identities, metrics and checks. Use synthetic quota failures.
 
+## macOS beta distribution
+- Publish v0.2.0-beta.1 as a GitHub prerelease for Apple silicon, macOS 14 or newer. Preserve the previous tag. Ship a single ZIP containing a menu bar app with a standalone Python runtime, both direct models, the Safari script and notices. No package manager, administrator privileges, model download, or login item required. Use local ad hoc signing. No Developer ID or notarization is available for this build.
+- The first launch offers Install for Safari. Copy just VltavaTranslate.user.js to the Userscripts extension's standard script directory or a user-selected folder. Retain unrelated files, refuse symlink destinations and unknown collisions, and support repeat installation. Safari site access stays with the user.
+- The app starts the bundled helper on loopback. Show readiness and port conflicts, stop the child when the app quits, and keep the local worker idle until a translation request. Local mode starts without credentials. A user can select an existing .env for optional Azure and remove that choice. Persist only the file path. Do not copy its contents, require terminal input, or place credentials or source paths in the artifact.
+- Test the release archive, install the downloaded build under ~/Applications, install the script and leave the app running with the authorized .env. Verify local and Azure requests, public sites, original restoration and the release digest. Safari itself is the user's final check.
+
 ## Acceptance cases
 | Case | Expected |
 |---|---|
@@ -39,3 +45,7 @@ The worker exits after 20 idle seconds. The helper stays open until stopped by t
 | Temporary mode | Same language, preserves opt-in and automatic settings across navigation, skips excluded sites. Manual local use remains available. |
 | Recovery | No automatic probe before 24 hours. Successful daily or explicit check restores prior behavior. Failed checks keep the pause. No stale writes or extra checks on idle pages. |
 | Other Azure errors | Throttle, connection and authentication errors cannot start a monthly pause. |
+| Standalone archive | Only the intended app and allowlisted payload, direct models, runtime and license texts. No development environment, secrets, logs or unrelated files. |
+| Setup | Default and custom script directories, repeat install safe, unknown file and link conflicts preserved, site permissions untouched. |
+| App lifecycle | Menu bar, first launch, port conflict, offline by default, no terminal prompt, config path only, shutdown and restart. |
+| Installed beta | Standalone translation in both languages and opt-in Azure. The downloaded ZIP checksum matches the tested archive. |

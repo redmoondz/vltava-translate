@@ -72,6 +72,11 @@ def stop_worker():
             PROCESS = None
 
 
+def worker_command(target: str, *, isolated: bool) -> list[str]:
+    entry = ["-I", "-B", "-m", "engines"] if isolated else [str(ROOT / "engines.py")]
+    return [sys.executable, *entry, target, "20"]
+
+
 def translate_local(target: str, texts: list[str]) -> list[str]:
     global PROCESS, LANGUAGE
     with LOCK:
@@ -82,7 +87,7 @@ def translate_local(target: str, texts: list[str]) -> list[str]:
                 stop_worker()
                 LANGUAGE = target
                 PROCESS = subprocess.Popen(
-                    [sys.executable, str(ROOT / "engines.py"), target, "20"],
+                    worker_command(target, isolated=bool(sys.flags.isolated)),
                     stdin=subprocess.PIPE,
                     stdout=subprocess.PIPE,
                     text=True,
