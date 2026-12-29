@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name          Vltava Translate
 // @namespace     local.czechpages
-// @version       1.2.0
+// @version       1.2.1
 // @description   Read Czech sites in Russian or English with a private Mac helper.
 // @match         https://*/*
 // @match         http://*/*
@@ -165,13 +165,13 @@
   const messages = {
     azure_limit:'Azure quota used up.',
     azure_busy:'Too many requests. Wait a moment, then select the language again.',
-    azure_unavailable:'Run Start with Azure first, or choose On this Mac.',
-    azure_auth:'Check your Azure key and region in the helper.',
+    azure_unavailable:'Add your API key in Vltava Translate, or choose On this Mac.',
+    azure_auth:'Check the API key in Vltava Translate.',
     azure_error:'Azure is unreachable. Check your connection and retry.',
     local_timeout:'Translation timed out. Select the language to retry.',
     model_unavailable:'Local model unavailable. Check the helper window.',
     blocked:'Request blocked. Check the Userscripts permissions.',
-    offline:'Open Start Local on your Mac, then select the language again.'
+    offline:'Open Vltava Translate on your Mac, then select the language again.'
   };
 
   function request(path, payload) {

@@ -112,3 +112,37 @@ def test_isolated_worker():
     args = bridge.worker_command("ru", isolated=True)
     assert args == [sys.executable, "-I", "-B", "-m", "engines", "ru", "20"]
     assert bridge.worker_command("en", isolated=False)[1].endswith("engines.py")
+
+
+def test_key_pipe(tmp_path, monkeypatch):
+    import bridge
+    from macos import desktop
+
+    monkeypatch.delenv("AZURE_TRANSLATOR_KEY", raising=False)
+    monkeypatch.delenv("AZURE_TRANSLATOR_REGION", raising=False)
+    assert desktop.configure(None, secret="fixture") == "AZURE"
+    assert os.getenv("AZURE_TRANSLATOR_KEY") == "fixture"
+    assert desktop.configure(None, secret="bad\rheader") == "NO_KEY"
+    assert not os.getenv("AZURE_TRANSLATOR_KEY")
+    with bridge.make_server(0) as listener:
+        port = listener.server_port
+    cmd = [
+        sys.executable,
+        "-c",
+        f"from macos.desktop import serve; serve(None,{port},read_key=True)",
+    ]
+    result = subprocess.run(
+        cmd, input=b"unique-test-value\n", capture_output=True, timeout=6, check=True
+    )
+    assert result.stdout == b"AZURE\n"
+    assert not result.stderr
+
+
+def test_setup_asks_only_for_api_key():
+    source = Path("macos/Vltava.swift").read_text()
+    view = source.split("struct Setup: View")[1].split("final class AppDelegate")[0]
+    assert 'SecureField("API key"' in view
+    assert ".env" not in view
+    assert "region" not in view.lower()
+    assert "UserDefaults.standard.set(key" not in source
+    assert '"--key-stdin"' in source

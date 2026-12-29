@@ -18,7 +18,7 @@ Meet the cases in SPECS.md. Include a launch command, install notes, a results t
 11. Implement the quota check and temporary on-device controls. Verify all branches with synthetic failures, four screenshots, real sites, the full quality gate and diff review. Commit and merge locally.
 
 12. Build an Apple silicon beta in a release branch. Write failing tests for the standalone helper, safe script installation and artifact contents.
-13. Implement the Swift menu app, first-run setup, bundled runtime and models, notices, build script and release documentation. Verify the app from an extracted ZIP with a clean environment and check setup screens.
+13. Implement the Swift menu app, first-run setup, one secure Azure key field backed by macOS Keychain, bundled runtime and models, notices, build script and release documentation. Verify the app from an extracted ZIP with a clean environment and check setup screens.
 14. Run quality gates, review the publishable diff and merge locally. Publish main, a new version tag and the tested ZIP as a prerelease after verifying the payload. Download the release, verify the digest, install the app and script, run acceptance checks and leave the helper running.
 
 ## Verification record

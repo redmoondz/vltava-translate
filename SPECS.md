@@ -23,7 +23,7 @@ The worker exits after 20 idle seconds. The helper stays open until stopped by t
 ## macOS beta distribution
 - Publish v0.2.0-beta.1 as a GitHub prerelease for Apple silicon, macOS 14 or newer. Preserve the previous tag. Ship a single ZIP containing a menu bar app with a standalone Python runtime, both direct models, the Safari script and notices. No package manager, administrator privileges, model download, or login item required. Use local ad hoc signing. No Developer ID or notarization is available for this build.
 - The first launch offers Install for Safari. Copy just VltavaTranslate.user.js to the Userscripts extension's standard script directory or a user-selected folder. Retain unrelated files, refuse symlink destinations and unknown collisions, and support repeat installation. Safari site access stays with the user.
-- The app starts the bundled helper on loopback. Show readiness and port conflicts, stop the child when the app quits, and keep the local worker idle until a translation request. Local mode starts without credentials. A user can select an existing .env for optional Azure and remove that choice. Persist only the file path. Do not copy its contents, require terminal input, or place credentials or source paths in the artifact.
+- The app starts the bundled helper on loopback. Show readiness and port conflicts, stop the child when the app quits, and keep the local worker idle until a translation request. Local mode starts without credentials. The Azure UI asks for only an API key in a secure field. Store user-entered keys in macOS Keychain and transfer them to the child over a private pipe. Support disconnect and replacement. For the existing local development configuration, a noninteractive launch can retain the authorized file path only. No configuration files, region or endpoints appear in the UI. Do not copy credentials into the artifact or logs.
 - Test the release archive, install the downloaded build under ~/Applications, install the script and leave the app running with the authorized .env. Verify local and Azure requests, public sites, original restoration and the release digest. Safari itself is the user's final check.
 
 ## Acceptance cases
@@ -47,5 +47,5 @@ The worker exits after 20 idle seconds. The helper stays open until stopped by t
 | Other Azure errors | Throttle, connection and authentication errors cannot start a monthly pause. |
 | Standalone archive | Only the intended app and allowlisted payload, direct models, runtime and license texts. No development environment, secrets, logs or unrelated files. |
 | Setup | Default and custom script directories, repeat install safe, unknown file and link conflicts preserved, site permissions untouched. |
-| App lifecycle | Menu bar, first launch, port conflict, offline by default, no terminal prompt, config path only, shutdown and restart. |
+| App lifecycle | Menu bar, first launch, port conflict, offline by default, no terminal prompt, key-only setup, secure handoff, shutdown and restart. |
 | Installed beta | Standalone translation in both languages and opt-in Azure. The downloaded ZIP checksum matches the tested archive. |
