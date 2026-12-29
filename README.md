@@ -6,7 +6,7 @@ Vltava combines a Safari userscript with a loopback translation helper. Translat
 
 ## Highlights
 
-**Local-first.** On-device inference is the default; Azure is opt-in.
+**Local-first.** On-device inference is the default. Azure is opt-in. If the free quota runs out, choose temporary on-device translation until Azure is available again.
 
 **In control.** Choose translation per site, translate on demand, and restore the original text.
 
@@ -20,7 +20,7 @@ See the [specification](SPECS.md) and [implementation plan](PLAN.md) for details
 
 For Azure, use the untracked project-root `.env` file with `AZURE_TRANSLATOR_KEY` and `AZURE_TRANSLATOR_REGION`. Leave the region blank for Global. Run `outputs/Start with Azure.command` after saving changes. The offline launcher does not use this file.
 
-> **Status:** Early-stage. WebKit checks exercised the local helper; the Userscripts extension, Safari permissions, and live Azure F0 still need verification on the target Mac.
+> WebKit checks exercised both local and live Azure translation on three public sites. Free-quota exhaustion was simulated. The installed Safari extension and site permissions still need a separate check.
 
 ## Rebuild
 

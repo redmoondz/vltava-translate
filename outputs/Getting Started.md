@@ -23,9 +23,20 @@
 2. Choose the standalone Translator resource, a subscription and a resource group. Suggested group name is **vltava-translate**. Use **West Europe** if offered or **Global**, a unique resource name and **Free F0**. Verify the review screen before selecting Create. If only S1 is offered, stop and check for an existing F0 resource. One F0 resource is available per subscription.
 3. After deployment open the resource's **Keys and Endpoint** page. Keep the key private. Never paste the key into chat, web pages, the userscript, logs or Git.
 4. Save the key under `AZURE_TRANSLATOR_KEY` in the private `.env` file at the project root. For a regional resource set `AZURE_TRANSLATOR_REGION` to its region code, for example `westeurope`. Leave the region blank for Global. Keep this file outside the Userscripts folder. Environment variables take precedence. Stop the offline launcher with Control-C and open **Start with Azure.command**. Restart it after editing the file. Without a configured key it prompts in Terminal. **Start Local.command** always ignores the Azure configuration.
-5. On the public PID test page choose Azure, then Russian. Confirm the result before enabling any automatic cloud setting. Azure mode uses the [European data endpoint](https://learn.microsoft.com/en-us/azure/ai-services/translator/region-support). Authentication or quota errors stop that translation. There is no automatic transition to a paid plan.
+5. On the public PID test page choose Azure, then Russian. Confirm the result before enabling any automatic cloud setting. Azure mode uses the [European data endpoint](https://learn.microsoft.com/en-us/azure/ai-services/translator/region-support). The app does not change your subscription. If you update from an older version, restart the helper, refresh Userscripts and reload your tabs. Replace any separately copied script with the new version.
 
 F0 stops at 2 million characters per subscription month. S1 charges from the first character after switching. The helper does not know your resource tier. Verify F0 in the portal and check usage there. Each target is billed separately. [Microsoft FAQ](https://www.microsoft.com/en-us/translator/business/faq/) · [Resource guide](https://learn.microsoft.com/en-us/azure/ai-services/translator/how-to/create-translator-resource)
+
+## When the free quota runs out
+
+If Microsoft returns [error 403001](https://learn.microsoft.com/en-us/azure/ai-services/translator/text-translation/reference/status-response-codes), the panel opens with two choices.
+
+- **Use Mac temporarily** continues in the same language with OPUS on this Mac. The pause applies across sites. The previous Azure preference, automatic translation and site exceptions stay in place.
+- **Keep original** restores the current page. No temporary preference is saved.
+
+Keep **Start with Azure.command** running. It can translate locally during the pause. The next translation at least 24 hours later checks Azure with a fixed three-character test word. No page text goes into this check. There are no scheduled background requests. **Check now** requests an earlier check. A successful response restores the previous engine preference. A one-page Azure selection stays limited to that page. Other open tabs refresh their choice when they need new text. A failed check keeps translation local.
+
+To stay local indefinitely select **On this Mac**. This clears the saved cloud preference and stops the temporary checks. HTTP 429 means too many requests. Wait and select the language again. Authentication failures and throttling never trigger a monthly pause.
 
 ## Privacy and troubleshooting
 
