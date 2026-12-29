@@ -22,5 +22,6 @@ Send only text to the selected backend. Omit form entries, editable content, scr
 | Local mode | Both direct models operate offline, cleanup on idle or host exit |
 | Azure | EU HTTPS call with selected target, optional region, never expose key, handle quota without switching |
 | Bad requests | Reject invalid origin, host, format, backend, target or size |
+| Price and number guard | Preserve the original and report an unverified fragment when numerals, a percent sign or a Czech currency marker are lost or changed |
 | Benchmark | Same samples, separate worker processes and startup vs warm figures |
 | Browser | WebKit screenshots on desktop and mobile, light and dark, no console errors |
