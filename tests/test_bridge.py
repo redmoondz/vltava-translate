@@ -9,6 +9,22 @@ import pytest
 import bridge
 
 
+def test_exited_process_is_reaped_without_another_request():
+    import time
+
+    try:
+        bridge.translate_local("en", ["Example"])
+        child = bridge.PROCESS
+        assert child and child.stdin
+        child.stdin.close()
+        deadline = time.monotonic() + 2
+        while child.returncode is None and time.monotonic() < deadline:
+            time.sleep(0.02)
+        assert child.returncode == 0
+    finally:
+        bridge.stop_worker()
+
+
 @pytest.mark.parametrize(
     ("source", "result", "expected"),
     [

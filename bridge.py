@@ -88,6 +88,8 @@ def translate_local(target: str, texts: list[str]) -> list[str]:
                         "OMP_WAIT_POLICY": "PASSIVE",
                     },
                 )
+                # Reap an idle exit even if the user never sends another request.
+                threading.Thread(target=PROCESS.wait, daemon=True).start()
             assert PROCESS.stdin and PROCESS.stdout
             try:
                 PROCESS.stdin.write(json.dumps(texts) + "\n")

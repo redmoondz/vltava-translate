@@ -1,0 +1,366 @@
+// ==UserScript==
+// @name          Czech Pages
+// @namespace     local.czechpages
+// @version       1.0.0
+// @description   Read Czech sites in Russian or English with a private Mac helper.
+// @match         https://*/*
+// @match         http://*/*
+// @noframes
+// @inject-into   content
+// @run-at        document-end
+// @grant         GM.getValue
+// @grant         GM.setValue
+// @grant         GM.xmlHttpRequest
+// @connect       127.0.0.1
+// ==/UserScript==
+
+(async () => {
+  'use strict';
+  const lang = document.documentElement.lang.trim().toLowerCase();
+  const isCzech = /^cs(?:-|$)/.test(lang);
+  const localSite = location.hostname.endsWith('.cz');
+  if (window !== window.top || !document.body || (!isCzech && !localSite) ||
+      document.getElementById('czech-pages-host')) return;
+
+  const siteKey = 'skip:' + location.hostname;
+  const [savedTarget, savedAuto, savedSkip, savedAzure] = await Promise.all([
+    GM.getValue('target', 'ru'), GM.getValue('auto', false), GM.getValue(siteKey, false),
+    GM.getValue('cloud',false)
+  ]);
+  let preferred = savedTarget === 'en' ? 'en' : 'ru';
+  let provider = savedAzure ? 'azure' : 'local';
+  let mode = '';
+  let epoch = 0;
+  let activeRequest;
+  let processed = 0;
+  let preserved = 0;
+  let error = '';
+  let busy = false;
+  let timer;
+
+  const host = document.createElement('div');
+  host.id = 'czech-pages-host';
+  host.style.cssText = 'all:initial!important;display:block!important;position:fixed!important;top:14px!important;right:14px!important;z-index:2147483647!important;width:auto!important;height:auto!important;direction:ltr!important;';
+  const root = host.attachShadow({mode:'open'});
+  root.innerHTML = `
+    <style>
+      * { box-sizing:border-box }
+      [hidden] { display:none!important }
+      .shell { --ink:#192438;--surface:#fff;--faint:#f0f3f8;--border:#dfe4ec;--sub:#556178;--blue:#245bcc;--soft:#eaf1ff;
+        font:14px/1.35 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; text-align:left; color:var(--ink); letter-spacing:normal; color-scheme:light; }
+      button,select,input { font:inherit; cursor:pointer; color:inherit; margin:0; accent-color:var(--blue) }
+      button { appearance:none; border:0; background:transparent; padding:0; display:flex; align-items:center; justify-content:center }
+      :focus-visible { outline:3px solid var(--blue);outline-offset:2px }
+      #trigger,aside { background:var(--surface);border:1px solid var(--border); box-shadow:0 6px 24px #101e371c,0 1px 5px #11244212 }
+      #trigger {margin-left:auto; min-width:64px; gap:7px; height:36px;border-radius:20px;padding:0 11px;color:var(--blue);font-weight:620;font-size:13px;}
+      #trigger:hover, .close:hover { background:var(--soft) }
+      .icon { width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round }
+      aside { width:min(312px,calc(100vw - 28px));position:absolute;right:0;top:44px;padding:16px;border-radius:18px; max-height:calc(100vh - 76px);overflow:auto }
+      header,.row,label { display:flex;align-items:center }
+      header { gap:9px;font-size:16px;font-weight:650;letter-spacing:-.3px }
+      .mark { color:var(--blue);display:grid;place-items:center; width:30px;height:30px;border-radius:9px;background:var(--soft) }
+      .close { margin-left:auto;border-radius:50%;height:28px;width:28px;color:var(--sub) }
+      .modes {display:grid;grid-template-columns:repeat(3,1fr);background:var(--faint);border-radius:11px;padding:3px;margin:15px 0 11px;gap:3px}
+      .modes button {font-size:13px;border-radius:8px; padding:9px 3px; font-weight:550}
+      .modes button[aria-pressed=true] {background:var(--surface);box-shadow:0 1px 4px #07192e24;color:var(--blue)}
+      .modes button:hover {color:var(--blue)}
+      .row {justify-content:space-between;margin-bottom:5px}
+      .engines {display:flex;gap:4px;padding-block:4px}
+      .engines button {padding:6px 10px; font-size:13px; font-weight:550; color:var(--sub); border-radius:8px}
+      .engines button[aria-pressed=true],.engines button:hover {background:var(--soft);color:var(--blue)}
+      label {gap:9px;min-height:33px;cursor:pointer}
+      input {width:16px;height:16px}
+      footer {margin-top:11px;border-top:1px solid var(--border);padding-top:12px;color:var(--sub);font-size:12px;line-height:1.5}
+      footer.warn {color:#b34717}
+      @media(prefers-color-scheme:dark) {
+       .shell {--ink:#f2f5fc;--surface:#23262e;--faint:#171921;--border:#414653;--sub:#b3bed1;--blue:#8eb6ff;--soft:#293b5a;color-scheme:dark}
+       footer.warn {color:#ffc795}
+      }
+    </style>
+    <div class="shell" lang="en" translate="no">
+      <button id="trigger" aria-label="Czech Pages" aria-expanded="false" title="Translate Czech">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h12M8 2v3M5 8c1 3 3 5 6 7M12 5c-1 6-5 10-10 12M12 21l5-12 5 12M14 17h6"/></svg>
+        <span id="badge">CS</span>
+      </button>
+      <aside role="dialog" aria-label="Translate Czech" hidden>
+        <header><span class="mark"></span>Translate Czech<button class="close" aria-label="Close"><svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18L18 6"/></svg></button></header>
+        <div class="modes">
+          <button data-target="">Original</button><button data-target="ru">Russian</button><button data-target="en">English</button>
+        </div>
+        <div class="row">Engine
+          <div class="engines" role="group" aria-label="Translation engine"><button data-engine="local">On this Mac</button><button data-engine="azure">Azure</button></div>
+        </div>
+        <label id="remember" hidden><input id="cloud" type="checkbox">Use Azure across sites</label>
+        <label><input id="auto" type="checkbox">Always translate Czech</label>
+        <label><input id="skip" type="checkbox">Never on this site</label>
+        <footer role="status" aria-live="polite"></footer>
+      </aside>
+    </div>`;
+  const $ = sel => root.querySelector(sel);
+  $('.mark').append($('.icon').cloneNode(true));
+  $('#auto').checked = savedAuto;
+  $('#skip').checked = savedSkip;
+  $('#cloud').checked = savedAzure;
+  document.documentElement.append(host);
+
+  function panel(open) {
+    $('aside').hidden = !open;
+    $('#trigger').setAttribute('aria-expanded', String(open));
+  }
+  $('#trigger').onclick = () => panel($('aside').hidden);
+  $('.close').onclick = () => panel(false);
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !$('aside').hidden) panel(false);
+  });
+
+  function show() {
+    $('#remember').hidden = provider !== 'azure';
+    root.querySelectorAll('[data-engine]').forEach(b =>
+      b.setAttribute('aria-pressed',String(provider===b.dataset.engine)));
+    root.querySelectorAll('[data-target]').forEach(b =>
+      b.setAttribute('aria-pressed', String(mode === b.dataset.target)));
+    $('#badge').textContent = error ? '!' : mode ? mode.toUpperCase() + (preserved ? ' !' : '') : 'CS';
+    $('#trigger').title = error || (preserved ? 'Check numbers and prices' : 'Translate Czech');
+    const footer = $('footer');
+    footer.className = error || preserved ? 'warn' : '';
+    const source = provider === 'local' ? 'Offline on this Mac.' : 'Visible text goes to Microsoft in the EU.';
+    footer.textContent = error || [
+      mode ? busy ? 'Translating…' : processed + ' translated.' : 'Choose a language to translate.',
+      preserved ? preserved + ' kept in Czech. Check numbers and prices.' : source
+    ].join(' ');
+  }
+
+  const messages = {
+    azure_limit:'Azure limit reached. Try later or choose On this Mac.',
+    azure_unavailable:'Run Start with Azure first, or choose On this Mac.',
+    azure_auth:'Check your Azure key and region in the helper.',
+    azure_error:'Azure is unreachable. Check your connection and retry.',
+    local_timeout:'Translation timed out. Select the language to retry.',
+    model_unavailable:'Local model unavailable. Check the helper window.',
+    blocked:'Request blocked. Check the Userscripts permissions.',
+    offline:'Open Start Local on your Mac, then select the language again.'
+  };
+
+  function send(texts, target) {
+    return new Promise((resolve,reject) => {
+      const fail = () => reject(new Error('offline'));
+      const finish = response => {
+        try {
+          const data = JSON.parse(response.responseText);
+          if (response.status !== 200 || !Array.isArray(data.translations) ||
+              data.translations.length !== texts.length) {
+            reject(new Error(data.error || 'blocked'));
+          } else resolve(data);
+        } catch { fail(); }
+      };
+      activeRequest = GM.xmlHttpRequest({
+        method:'POST',url:'http://127.0.0.1:17831/translate',
+        headers:{'Content-Type':'application/json','X-Czech-Pages':'1'},
+        timeout:50000, data:JSON.stringify({provider,target,texts}),
+        onload:finish, onerror:fail, ontimeout:fail, onabort:fail
+      });
+      activeRequest?.catch?.(fail);
+    });
+  }
+
+  const exclude = 'script,style,noscript,template,textarea,input,select,option,pre,code,kbd,samp,svg,math,iframe,[hidden],[aria-hidden="true"],[translate="no"],.notranslate,[contenteditable]:not([contenteditable="false"]),[role="textbox"]';
+  const sources = new Map();
+  const cache = new Map();
+  const pending = new Set();
+  const visible = new Set();
+  let viewport;
+  let changes;
+  const eligible = el => {
+    if (!el || el.closest(exclude) || el.isContentEditable) return false;
+    const tagged = el.closest('[lang]');
+    return !tagged || tagged === document.documentElement || /^cs(-|$)/i.test(tagged.lang);
+  };
+  function register(node) {
+    const parent = node.parentElement;
+    if (!parent || !eligible(parent)) return;
+    const previous = sources.get(node);
+    if (previous?.applied === node.data) return;
+    const text = node.data.trim();
+    if (!text || text.length > 4000 || !/\p{L}/u.test(text) ||
+        /^(?:https?:\/\/|www\.)|^[^\s@]+@[^\s@]+$/i.test(text)) return;
+    if (visible.has(parent)) enqueue(node);
+    else viewport.observe(parent);
+  }
+  function scan(node) {
+    if (node.nodeType === Node.TEXT_NODE) return register(node);
+    if (node.nodeType !== Node.ELEMENT_NODE || node.closest(exclude)) return;
+    const walker = document.createTreeWalker(node,NodeFilter.SHOW_TEXT);
+    while(walker.nextNode()) register(walker.currentNode);
+  }
+  function enqueue(node) {
+    if (!mode || error) return;
+    pending.add(node);
+    if (!busy && !timer) timer = setTimeout(pump, 30);
+  }
+  function current(node) {
+    const el = node.parentElement;
+    if (!node.isConnected || !visible.has(el) || !eligible(el)) return false;
+    const css = getComputedStyle(el);
+    return css.visibility === 'visible' && css.opacity !== '0' && el.getClientRects().length;
+  }
+  function apply(node, before, result) {
+    if (node.data !== before || !current(node)) return;
+    const after = before.replace(/\S[\s\S]*\S|\S/u, () => result.text);
+    sources.set(node,{original:before, applied:after});
+    if (after !== before) node.data=after;
+    if (result.kept) preserved++;
+    else processed++;
+  }
+  async function pump() {
+    timer = undefined;
+    if (busy || !mode || error || document.hidden) return;
+    const run = epoch;
+    const key = text => provider + ':' + mode + ':' + text;
+    const batch = new Map();
+    let size = 0;
+    for (const node of pending) {
+      pending.delete(node);
+      if (!current(node) || sources.get(node)?.applied === node.data) continue;
+      const before = node.data;
+      const text = before.trim();
+      if (!text || text.length > 4000) continue;
+      const cached = cache.get(key(text));
+      if (cached) { apply(node,before,cached); continue; }
+      if (!batch.has(text)) { batch.set(text,[]); size += text.length; }
+      batch.get(text).push([node,before]);
+      if (batch.size >= 24 || size >= 1600) break;
+    }
+    if (!batch.size) { show(); return; }
+    busy=true;
+    show();
+    const texts = [...batch.keys()];
+    try {
+      const data = await send(texts,mode);
+      if (epoch !== run) return;
+      texts.forEach((text,i) => {
+        const result = {text:data.translations[i], kept:data.preserved?.includes(i)};
+        if (typeof result.text !== 'string') throw new Error('blocked');
+        if (cache.size >= 2500) cache.delete(cache.keys().next().value);
+        cache.set(key(text),result);
+        for (const [node,original] of batch.get(text)) apply(node,original,result);
+      });
+    } catch (e) {
+      if (epoch !== run) return;
+      error=messages[e.message] || 'Translation failed. Select a language to retry.';
+      panel(true);
+    } finally {
+      if (epoch === run) {
+        busy=false;
+        activeRequest=undefined;
+        show();
+        if (pending.size && !error) timer=setTimeout(pump,20);
+      }
+    }
+  }
+
+  function start(next) {
+    epoch++;
+    activeRequest?.abort?.();
+    activeRequest=undefined;
+    clearTimeout(timer);
+    timer=undefined;
+    changes?.disconnect();
+    viewport?.disconnect();
+    visible.clear();
+    pending.clear();
+    for (const [node, item] of sources) {
+      if (node.isConnected && node.data === item.applied) node.data=item.original;
+    }
+    sources.clear();
+    error='';
+    busy=false;
+    mode=next;
+    preserved=processed=0;
+    show();
+    if (!mode) return;
+    const run=epoch;
+    viewport=new IntersectionObserver(entries=>{
+      if (run!==epoch) return;
+      for (const entry of entries) {
+        const el=entry.target;
+        if (!entry.isIntersecting) { visible.delete(el); continue; }
+        visible.add(el);
+        for (const node of el.childNodes) if (node.nodeType===Node.TEXT_NODE) register(node);
+      }
+    },{rootMargin:'90px 0px'});
+    changes=new MutationObserver(records=>{
+      for (const record of records) {
+        if (record.type==='characterData') {
+          if (sources.get(record.target)?.applied===record.target.data) continue;
+          sources.delete(record.target);
+          register(record.target);
+        } else if (record.type==='attributes') {
+          scan(record.target);
+        } else {
+          for (const node of record.addedNodes) scan(node);
+          for (const node of record.removedNodes) {
+            if (node.isConnected) continue;
+            const drop = n => {
+              if (n.nodeType===Node.ELEMENT_NODE) {
+                viewport.unobserve(n); visible.delete(n);
+              } else {
+                const state=sources.get(n);
+                if (state && n.data===state.applied) n.data=state.original;
+                pending.delete(n);
+                sources.delete(n);
+              }
+            };
+            drop(node);
+            const walker=document.createTreeWalker(node,NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+            while(walker.nextNode()) drop(walker.currentNode);
+          }
+        }
+      }
+    });
+    changes.observe(document.body,{subtree:true,characterData:true,childList:true,attributes:true,attributeFilter:['hidden','aria-hidden','open']});
+    scan(document.body);
+  }
+
+  document.addEventListener('visibilitychange',()=>{
+    if (!document.hidden && pending.size && !busy && !timer) timer=setTimeout(pump,25);
+  });
+  root.querySelectorAll('[data-target]').forEach(button => {
+    button.onclick = event => {
+      if (!event.isTrusted) return;
+      const next = button.dataset.target;
+      if (next) {
+        preferred=next;
+        void GM.setValue('target',next);
+      }
+      start(next);
+    };
+  });
+  $('#auto').onchange = e => {
+    if (!e.isTrusted) return;
+    const enabled=$('#auto').checked;
+    void GM.setValue('auto',enabled);
+    if (enabled && !$('#skip').checked) start(mode || preferred);
+  };
+  $('#skip').onchange = e => {
+    if (!e.isTrusted) return;
+    const skip=$('#skip').checked;
+    void GM.setValue(siteKey,skip);
+    if (skip) start('');
+    else if ($('#auto').checked && isCzech) start(preferred);
+  };
+  root.querySelectorAll('[data-engine]').forEach(b => {
+    b.onclick = e => {
+      if (!e.isTrusted) return;
+      provider=b.dataset.engine;
+      if (provider === 'local') {
+        $('#cloud').checked=false;
+        void GM.setValue('cloud', false);
+      }
+      start(mode);
+    };
+  });
+  $('#cloud').onchange = e => {
+    if (e.isTrusted) void GM.setValue('cloud', $('#cloud').checked);
+  };
+  start(savedAuto && isCzech && !savedSkip ? preferred : '');
+})();
