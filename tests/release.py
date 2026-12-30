@@ -20,9 +20,9 @@ def test_mac_archive(tmp_path):
     assert list(stage.iterdir()) == [app]
     contents = app / "Contents"
     info = plistlib.loads((contents / "Info.plist").read_bytes())
-    assert info["CFBundleShortVersionString"] == info["VltavaVersion"] == "1.1.0"
-    assert info["CFBundleVersion"] == "1100" and info["LSUIElement"]
-    assert archive.name == "Vltava-Translate-1.1.0-arm64.zip"
+    assert info["CFBundleShortVersionString"] == info["VltavaVersion"] == "1.2.0"
+    assert info["CFBundleVersion"] == "1200" and info["LSUIElement"]
+    assert archive.name == "Vltava-Translate-1.2.0-arm64.zip"
     assert os.access(contents / "MacOS" / info["CFBundleExecutable"], os.X_OK)
     resources = contents / "Resources"
     for name in (
