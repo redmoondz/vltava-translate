@@ -428,3 +428,100 @@ def test_existing_tab_respects_disabled_cloud_preference(page):
     page.locator("body > section").scroll_into_view_if_needed()
     expect(page.locator("body > section")).to_have_text("ru Below the fold")
     assert page.evaluate("requests.map(r=>r.provider)") == ["local", "local"]
+
+
+@pytest.mark.parametrize("provider", ["local", "azure"])
+def test_brno_ticket(page, provider):
+    notice = (
+        "M\xe1te aktu\xe1ln\u011b platnou j\xedzdenku \u201eZ\xe1kladn\xed, m\u011bs\xed\u010dn\xed, z\xf3ny 230 + 231\u201d "
+        "od 2. 4. 2031 08:04:02 do 30. 4. 2031 23:59:59 na nosi\u010di \u010d. 7."
+    )
+    html = f"""<!doctype html><html lang="cs"><meta charset="utf-8"><body>
+    <div id="notice">{notice}<br><button>Koupit navazuj\xedc\xed j\xedzdenku</button>
+    <label>Platnost od: <input value="01.05.2031"></label></div>
+    <h2>1. Nosi\u010d j\xedzdenek</h2>
+    <label id="card"><input type="radio">Nosi\u010d \u010d. 7 - <i>Mobiln\xed</i> ****5555</label>
+    <em>m\xe1 j\xedzdenku platnou od 02.04.2031</em>
+    <div id="split">M\xe1te aktu\xe1ln\u011b platnou j\xedzdenku <b>\u201eZ\xe1kladn\xed, m\u011bs\xed\u010dn\xed, z\xf3ny 101 + 102\u201c</b>
+    od <span>02.04.2031</span> do <span>01.05.2031</span> na nosi\u010di \u010d. 4.</div>
+    <p>Unrelated text</p></body></html>"""
+    page.route(
+        "https://www.brnoid.cz/**",
+        lambda r: r.fulfill(content_type="text/html", body=html),
+    )
+    page.goto("https://www.brnoid.cz/cs/koupit-jizdenku-brno")
+    original = page.locator("#notice").inner_text()
+    install(page)
+    open_panel(page)
+    if provider == "azure":
+        button(page, "Azure").click()
+    for lang, intro, zones, medium, valid in [
+        (
+            "Russian",
+            "\u0423 \u0432\u0430\u0441 \u0435\u0441\u0442\u044c \u0434\u0435\u0439\u0441\u0442\u0432\u0443\u044e\u0449\u0438\u0439 \u043f\u0440\u043e\u0435\u0437\u0434\u043d\u043e\u0439",
+            "\u0437\u043e\u043d\u044b",
+            "\u041d\u043e\u0441\u0438\u0442\u0435\u043b\u044c",
+            "\u0434\u0435\u0439\u0441\u0442\u0432\u0443\u0435\u0442 \u0441",
+        ),
+        ("English", "You have a valid pass", "zones", "Ticket medium", "valid from"),
+    ]:
+        button(page, lang).click()
+        expect(page.locator("#notice")).to_contain_text(intro)
+        expect(page.locator("#notice")).to_contain_text(zones + " 230 + 231")
+        for value in ("2. 4. 2031 08:04:02", "30. 4. 2031 23:59:59", "7."):
+            expect(page.locator("#notice")).to_contain_text(value)
+        expect(page.locator("h2")).to_have_text("1. " + medium)
+        serial = "\u2116 7" if lang == "Russian" else "No. 7"
+        expect(page.locator("#card")).to_contain_text(medium + " " + serial)
+        expect(page.locator("#notice")).to_contain_text(serial + ".")
+        expect(page.locator("#card")).to_contain_text("****5555")
+        expect(page.locator("em")).to_contain_text(valid + " 02.04.2031")
+        expect(page.locator("#split")).to_contain_text(intro)
+        expect(page.locator("#split")).to_contain_text(zones + " 101 + 102")
+        expect(page.locator("#notice input")).to_have_value("01.05.2031")
+        expect(button(page, "Vltava Translate")).not_to_contain_text("!")
+        expect(page.locator("body > p")).to_have_text(
+            ("ru" if lang == "Russian" else "en") + " Unrelated text"
+        )
+    page.locator("em").evaluate(
+        "(el) => el.textContent = 'm\xe1 j\xedzdenku platnou od 17. 5. 2032'"
+    )
+    expect(page.locator("em")).to_contain_text("valid from 17. 5. 2032")
+    assert page.evaluate(
+        "requests.every(r => r.texts.every(t => t === 'Unrelated text'))"
+    )
+    assert page.evaluate("requests.map(r => r.provider)") == [provider, provider]
+    button(page, "Original").click()
+    assert page.locator("#notice").inner_text() == original
+    expect(page.locator("em")).to_have_text("m\xe1 j\xedzdenku platnou od 17. 5. 2032")
+
+
+def test_brno_terms_are_site_specific(page):
+    page.evaluate("document.body.innerHTML='<p>Nosi\u010d \u010d. 7</p>'")
+    install(page)
+    open_panel(page)
+    button(page, "English").click()
+    expect(page.locator("body > p")).to_have_text("en Nosi\u010d \u010d. 7")
+
+
+def test_brno_unknown_ticket_text_keeps_number_guard(page):
+    original = "Nosi\u010d \u010d. 8, 25 CZK"
+    page.route(
+        "https://brnoid.cz/**",
+        lambda r: r.fulfill(
+            content_type="text/html",
+            body=f'<html lang="cs"><meta charset="utf-8"><p id="fare">{original}</p>',
+        ),
+    )
+    page.goto("https://brnoid.cz/cs/koupit-jizdenku-brno/")
+    page.evaluate("""() => {window.GM.xmlHttpRequest = o => {
+      const data = JSON.parse(o.data);
+      window.requests.push(data);
+      o.onload({status:200,responseText:JSON.stringify({translations:data.texts,preserved:[0]})});
+    }}""")
+    install(page)
+    open_panel(page)
+    button(page, "Russian").click()
+    expect(button(page, "Vltava Translate")).to_contain_text("!")
+    assert page.evaluate("requests[0].texts") == [original]
+    expect(page.locator("#fare")).to_have_text(original)

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name          Vltava Translate
 // @namespace     local.czechpages
-// @version       1.2.1
+// @version       1.3.0
 // @description   Read Czech sites in Russian or English with a private Mac helper.
 // @match         https://*/*
 // @match         http://*/*
@@ -270,6 +270,55 @@
     const css = getComputedStyle(el);
     return css.visibility === 'visible' && css.opacity !== '0' && el.getClientRects().length;
   }
+  // Ticket notices can be a single node or split around inline dates and labels.
+  // Translate only fully recognized wording. Copy literal spans without parsing values.
+  const ticketPage = /^(www\.)?brnoid\.cz$/i.test(location.hostname) &&
+    /^\/cs\/koupit-jizdenku-brno\/?$/.test(location.pathname);
+  const ticketTerms = ticketPage && new Map([
+    ['m\xe1te aktu\xe1ln\u011b platnou j\xedzdenku', ['\u0423 \u0432\u0430\u0441 \u0435\u0441\u0442\u044c \u0434\u0435\u0439\u0441\u0442\u0432\u0443\u044e\u0449\u0438\u0439 \u043f\u0440\u043e\u0435\u0437\u0434\u043d\u043e\u0439', 'You have a valid pass']],
+    ['m\xe1 j\xedzdenku platnou od', ['\u041f\u0440\u043e\u0435\u0437\u0434\u043d\u043e\u0439 \u0434\u0435\u0439\u0441\u0442\u0432\u0443\u0435\u0442 \u0441', 'Pass valid from']],
+    ['koupit navazuj\xedc\xed j\xedzdenku', ['\u041f\u0440\u043e\u0434\u043b\u0438\u0442\u044c \u043f\u0440\u043e\u0435\u0437\u0434\u043d\u043e\u0439', 'Renew pass']],
+    ['zakoupit navazuj\xedc\xed j\xedzdenku', ['\u041f\u0440\u043e\u0434\u043b\u0438\u0442\u044c \u043f\u0440\u043e\u0435\u0437\u0434\u043d\u043e\u0439', 'Renew pass']],
+    ['platnost od', ['\u0414\u0435\u0439\u0441\u0442\u0432\u0443\u0435\u0442 \u0441', 'Valid from']],
+    ['plat\xed od', ['\u0414\u0435\u0439\u0441\u0442\u0432\u0443\u0435\u0442 \u0441', 'Valid from']],
+    ['nosi\u010d j\xedzdn\xedch doklad\u016f', ['\u041d\u043e\u0441\u0438\u0442\u0435\u043b\u044c', 'Ticket medium']],
+    ['nosi\u010d j\xedzdenek', ['\u041d\u043e\u0441\u0438\u0442\u0435\u043b\u044c', 'Ticket medium']],
+    ['nosi\u010d j\xedzdenky', ['\u041d\u043e\u0441\u0438\u0442\u0435\u043b\u044c', 'Ticket medium']],
+    ['moje nosi\u010de', ['\u041c\u043e\u0438 \u043d\u043e\u0441\u0438\u0442\u0435\u043b\u0438', 'My ticket media']],
+    ['p\u0159idat nov\xfd nosi\u010d', ['\u0414\u043e\u0431\u0430\u0432\u0438\u0442\u044c \u043d\u043e\u0441\u0438\u0442\u0435\u043b\u044c', 'Add ticket medium']],
+    ['na nosi\u010di', ['\u043d\u0430 \u043d\u043e\u0441\u0438\u0442\u0435\u043b\u0435', 'on ticket medium']],
+    ['nosi\u010d', ['\u041d\u043e\u0441\u0438\u0442\u0435\u043b\u044c', 'Ticket medium']],
+    ['\u010d.', ['\u2116', 'No.']],
+    ['mobiln\xed aplikace', ['\u041c\u043e\u0431\u0438\u043b\u044c\u043d\u043e\u0435 \u043f\u0440\u0438\u043b\u043e\u0436\u0435\u043d\u0438\u0435', 'Mobile app']],
+    ['mobiln\xed', ['\u041c\u043e\u0431\u0438\u043b\u044c\u043d\u044b\u0439', 'Mobile']],
+    ['z\xe1kladn\xed', ['\u0411\u0430\u0437\u043e\u0432\u044b\u0439', 'Standard']],
+    ['m\u011bs\xed\u010dn\xed', ['\u043c\u0435\u0441\u044f\u0447\u043d\u044b\u0439', 'monthly']],
+    ['\u010dtvrtletn\xed', ['\u043a\u0432\u0430\u0440\u0442\u0430\u043b\u044c\u043d\u044b\u0439', 'quarterly']],
+    ['ro\u010dn\xed', ['\u0433\u043e\u0434\u043e\u0432\u043e\u0439', 'annual']],
+    ['z\xf3ny', ['\u0437\u043e\u043d\u044b', 'zones']],
+    ['z\xf3na', ['\u0437\u043e\u043d\u0430', 'zone']],
+    ['od', ['\u0441', 'from']],
+    ['do', ['\u043f\u043e', 'to']]
+  ]);
+  // Prefer complete phrases over shorter terms. Unknown words defer the entire
+  // node to the normal provider, including its number and currency checks.
+  const ticketPattern = ticketPage && new RegExp(
+    [...ticketTerms.keys()].sort((a,b) => b.length - a.length)
+      .map(term => term.replaceAll('.', '\\.').replaceAll(' ', '\\s+') + '(?!\\p{L})')
+      .join('|') + '|\\p{L}+', 'giu'
+  );
+  function ticketTranslation(text) {
+    if (!ticketPage) return;
+    let complete = true;
+    const translated = text.replace(ticketPattern, phrase => {
+      const pair = ticketTerms.get(phrase.toLowerCase().replace(/\s+/g,' '));
+      if (pair) return pair[mode === 'ru' ? 0 : 1];
+      complete = false;
+      return phrase;
+    });
+    if (complete) return translated;
+  }
+
   function apply(node, before, result) {
     if (node.data !== before || !current(node)) return;
     const after = before.replace(/\S[\s\S]*\S|\S/u, () => result.text);
@@ -314,6 +363,11 @@
         if (!text || text.length > 4000) continue;
         const cached = cache.get(key(text));
         if (cached) { apply(node,before,cached); continue; }
+        const ticket = ticketTranslation(text);
+        if (ticket) {
+          apply(node,before,{text:ticket});
+          continue;
+        }
         if (!batch.has(text)) { batch.set(text,[]); size += text.length; }
         batch.get(text).push([node,before]);
         if (batch.size >= 24 || size >= 1600) break;

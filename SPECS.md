@@ -76,3 +76,13 @@ Use the standard extension scripts path unless a saved selection exists. Resolve
 | Script missing in a saved folder | Offer explicit installation or a different folder. Keep first-time setup neutral. |
 | Valid folder reselected | Save the selection and clear the warning. |
 | Stable 1.1.0 | Version 1.1.0, build 1100, matching ZIP name and digest accepted by the previous stable updater. |
+
+## 1.2.0 Brno iD ticket translation
+On Czech Brno iD ticket pages, translate known fare, validity and ticket media phrases for Russian and English before calling either provider. Preserve literal numeric spans, punctuation, dates, times, fare zones and masked identifiers. Leave unrelated sites, unknown sentences and the bridge number guard unchanged. Do not send page URLs or recognized ticket rows to the provider.
+
+| Case | Expected |
+|---|---|
+| Full validity notice and split inline nodes | Both languages translate the ticket terms and preserve literal values |
+| Numbered ticket medium, heading, mobile label and actions | Use ticket terminology in both languages |
+| Dynamic date, language switch, Original | Update current values and restore the original nodes |
+| Unknown content or another host | Normal provider, retain unsafe result warnings |

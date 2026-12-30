@@ -37,3 +37,6 @@ Distinguish a missing saved folder from a missing script. Recheck on opening Set
 
 ## Stable 1.1.0
 Verify recovery messages, the packaged helper and compatibility with the 1.0.0 updater. Publish the Apple silicon ZIP and verify the stable GitHub asset digest.
+
+## Stable 1.2.0
+Reproduce Brno iD ticket rows with synthetic data in WebKit. Test both targets, providers, split nodes, safe fallback and restoration. Implement site-specific terminology and keep numeric values intact. Verify the app, packaged script, stable updater and ZIP before publishing 1.2.0.
