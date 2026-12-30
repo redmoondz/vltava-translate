@@ -40,3 +40,10 @@ Verify recovery messages, the packaged helper and compatibility with the 1.0.0 u
 
 ## Stable 1.2.0
 Reproduce Brno iD ticket rows with synthetic data in WebKit. Test both targets, providers, split nodes, safe fallback and restoration. Implement site-specific terminology and keep numeric values intact. Verify the app, packaged script, stable updater and ZIP before publishing 1.2.0.
+
+## 1.3.0
+Integrate the supplied iOS port in a release branch. Run failing tests first,
+review shared page logic and storage, rebuild pinned assets and compare with
+the supplied archive. Require all four quality gates, desktop/mobile WebKit
+checks and package verification before merging. Publish main, v1.3.0 and
+both archives with checksums and disclose physical-device coverage.

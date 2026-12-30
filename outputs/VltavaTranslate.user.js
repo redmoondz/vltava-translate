@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name          Vltava Translate
 // @namespace     local.czechpages
-// @version       1.3.0
+// @version       1.4.0
 // @description   Read Czech sites in Russian or English with a private Mac helper.
 // @match         https://*/*
 // @match         http://*/*
@@ -230,6 +230,36 @@
     if (e.isTrusted) void checkQuota(true, epoch);
   };
 
+  async function prepareEngine(run) {
+    // Read shared state again when a tab that was already open needs more text.
+    if (provider === 'azure' || retryAt) {
+      const [shared, allowed] = await Promise.all([
+        GM.getValue('azureRetryAt', 0),
+        followsCloud ? GM.getValue('cloud', false) : true
+      ]);
+      if (run !== epoch) return;
+      if (!allowed) {
+        provider = 'local';
+        followsCloud = $('#cloud').checked = false;
+      }
+      retryAt = Number(shared) || 0;
+      if (!retryAt) notice = '';
+      if (retryAt && Date.now() >= retryAt) {
+        await checkQuota(false, run);
+        if (run !== epoch) return;
+      }
+    }
+  }
+  function reportError(e) {
+    offer = e.message === 'azure_limit' && provider === 'azure' && !retryAt;
+    error=messages[e.message] || 'Translation failed. Select a language to retry.';
+  }
+  function resetStatus() {
+    error=notice='';
+    offer=checking=false;
+  }
+
+  // BEGIN shared page translation
   const exclude = 'script,style,noscript,template,textarea,input,select,option,pre,code,kbd,samp,svg,math,iframe,[hidden],[aria-hidden="true"],[translate="no"],.notranslate,[contenteditable]:not([contenteditable="false"]),[role="textbox"]';
   const sources = new Map();
   const cache = new Map();
@@ -333,24 +363,8 @@
     const run = epoch;
     busy=true;
     try {
-      // Read shared state again when a tab that was already open needs more text.
-      if (provider === 'azure' || retryAt) {
-        const [shared, allowed] = await Promise.all([
-          GM.getValue('azureRetryAt', 0),
-          followsCloud ? GM.getValue('cloud', false) : true
-        ]);
-        if (run !== epoch) return;
-        if (!allowed) {
-          provider = 'local';
-          followsCloud = $('#cloud').checked = false;
-        }
-        retryAt = Number(shared) || 0;
-        if (!retryAt) notice = '';
-        if (retryAt && Date.now() >= retryAt) {
-          await checkQuota(false, run);
-          if (run !== epoch) return;
-        }
-      }
+      await prepareEngine(run);
+      if (run !== epoch) return;
       const selected = engine();
       const key = text => selected + ':' + mode + ':' + text;
       const batch = new Map();
@@ -388,8 +402,7 @@
       });
     } catch (e) {
       if (epoch !== run) return;
-      offer = e.message === 'azure_limit' && provider === 'azure' && !retryAt;
-      error=messages[e.message] || 'Translation failed. Select a language to retry.';
+      reportError(e);
       panel(true);
     } finally {
       if (epoch === run) {
@@ -415,8 +428,7 @@
       if (node.isConnected && node.data === item.applied) node.data=item.original;
     }
     sources.clear();
-    error=notice='';
-    offer=checking=false;
+    resetStatus();
     busy=false;
     mode=next;
     preserved=processed=0;
@@ -474,7 +486,7 @@
       const next = button.dataset.target;
       if (next) {
         preferred=next;
-        void GM.setValue('target',next);
+        void GM.setValue('target',next).catch(() => {});
       }
       start(next);
     };
@@ -482,16 +494,17 @@
   $('#auto').onchange = e => {
     if (!e.isTrusted) return;
     const enabled=$('#auto').checked;
-    void GM.setValue('auto',enabled);
+    void GM.setValue('auto',enabled).catch(() => {});
     if (enabled && !$('#skip').checked) start(mode || preferred);
   };
   $('#skip').onchange = e => {
     if (!e.isTrusted) return;
     const skip=$('#skip').checked;
-    void GM.setValue(siteKey,skip);
+    void GM.setValue(siteKey,skip).catch(() => {});
     if (skip) start('');
     else if ($('#auto').checked && isCzech) start(preferred);
   };
+  // END shared page translation
   root.querySelectorAll('[data-engine]').forEach(b => {
     b.onclick = e => {
       if (!e.isTrusted) return;

@@ -86,3 +86,15 @@ On Czech Brno iD ticket pages, translate known fare, validity and ticket media p
 | Numbered ticket medium, heading, mobile label and actions | Use ticket terminology in both languages |
 | Dynamic date, language switch, Original | Update current values and restore the original nodes |
 | Unknown content or another host | Normal provider, retain unsafe result warnings |
+
+## 1.3.0 Safari mobile edition
+Ship separate macOS and iOS archives. The mobile Userscripts build shares page handling,
+uses verified local Bergamot assets for Czech to English and via English to Russian,
+and requires no helper. Keep desktop update compatibility and never log page text.
+
+| Case | Expected |
+| --- | --- |
+| Valid pack, worker or fallback | Offline translation and restoration |
+| Invalid pack or storage failure | Reject corruption, allow session-only use |
+| Scroll and ticket prices | Translate nearby text and preserve numbers |
+| Release | Both archives independently installable |
