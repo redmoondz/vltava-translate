@@ -2,11 +2,8 @@ import AppKit
 import SwiftUI
 
 private let product = "Vltava Translate"
-private let extensionID = "com.userscripts.macos.Userscripts-Extension"
 private let settings = UserDefaults.standard
-private let support = FileManager.default.homeDirectoryForCurrentUser
-    .appendingPathComponent("Library/Containers/\(extensionID)/Data/Documents")
-private let scripts = support.appendingPathComponent("scripts")
+private let scriptFolder = ScriptFolder(defaults: settings)
 private let runtime = Bundle.main.resourceURL!.appendingPathComponent("Runtime/bin/python3.13")
 
 private func process(_ args: [String]) -> Process {
@@ -133,69 +130,48 @@ final class Controller: ObservableObject {
         NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.userscripts.macos")
     }
 
-    func checkInstalled() {
-        let folder = settings.string(forKey: "scriptFolder").map { URL(fileURLWithPath: $0) } ?? scripts
-        let source = runtime.deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("lib/python3.13/site-packages/VltavaTranslate.user.js")
-        let target = folder.appendingPathComponent("VltavaTranslate.user.js")
-        guard settings.string(forKey: "scriptFolder") != nil else {
-            installed = FileManager.default.contentsEqual(atPath: source.path, andPath: target.path)
-            return
-        }
-        do {
-            let previous = settings.string(forKey: "scriptDigest") ?? ScriptRefresh.betaOne
-            installed = try ScriptRefresh.refresh(source: source, target: target, previous: previous)
-            if installed {
-                settings.set(ScriptRefresh.digest(try Data(contentsOf: source)), forKey: "scriptDigest")
-            } else if FileManager.default.fileExists(atPath: target.path) {
-                issue = "The existing Safari script was left unchanged. Move it aside to install this version."
-            }
-        } catch {
-            installed = false
-            issue = "Could not update the Safari script. Choose its folder again."
-        }
-    }
-
-    func install(_ folder: URL) {
+    func syncScript(install: Bool = false, selected: URL? = nil) {
         issue = ""
-        if folder == scripts {
+        installed = false
+        if install && selected == nil && scriptFolder.location.path == ScriptFolder.standard.path {
             guard let url = appURL() else {
                 NSWorkspace.shared.open(URL(string: "https://apps.apple.com/app/userscripts/id1463298887")!)
                 issue = "Get Userscripts, open it once, then try again."
                 return
             }
-            if !FileManager.default.fileExists(atPath: support.path) {
+            if !FileManager.default.fileExists(atPath: ScriptFolder.standard.deletingLastPathComponent().path) {
                 NSWorkspace.shared.open(url)
-                issue = "Enable Userscripts in Safari, then try again."
+                issue = "Open Userscripts once or choose its scripts folder."
                 return
             }
         }
-        let task = process(["--install", folder.path])
-        task.standardOutput = FileHandle.nullDevice
+        let source = runtime.deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("lib/python3.13/site-packages/VltavaTranslate.user.js")
         do {
-            try task.run()
-            task.waitUntilExit()
-            if task.terminationStatus == 0 {
-                settings.set(folder.path, forKey: "scriptFolder")
-                checkInstalled()
-                return
-            }
-            if task.terminationStatus == 3 {
-                issue = "Another version exists. Move it aside first."
-                return
-            }
-        } catch { }
-        issue = "Choose the Userscripts folder to allow access."
+            try scriptFolder.sync(source, install: install, selected: selected)
+            installed = true
+        } catch ScriptFolder.Failure.missing {
+            return
+        } catch ScriptFolder.Failure.modified {
+            issue = "The existing script was left unchanged. Move it aside to install this version."
+        } catch ScriptFolder.Failure.unsafe {
+            issue = "Choose a real folder and script file without symbolic links."
+        } catch CocoaError.fileReadNoPermission, CocoaError.fileWriteNoPermission {
+            issue = "Use Choose folder… to grant access to your Userscripts folder."
+        } catch {
+            issue = "Safari script: " + error.localizedDescription
+        }
     }
 
     func selectFolder() {
         let dialog = NSOpenPanel()
         dialog.title = "Choose your Userscripts folder"
         dialog.prompt = "Install Here"
+        dialog.directoryURL = scriptFolder.location
         dialog.canChooseDirectories = true
         dialog.canChooseFiles = false
         dialog.canCreateDirectories = true
-        if dialog.runModal() == .OK, let url = dialog.url { install(url.standardizedFileURL) }
+        if dialog.runModal() == .OK, let url = dialog.url { syncScript(install: true, selected: url) }
     }
 }
 
@@ -243,7 +219,7 @@ struct Setup: View {
                             else { NSWorkspace.shared.open(URL(string: "https://apps.apple.com/app/userscripts/id1463298887")!) }
                         }.controlSize(.large).buttonStyle(.borderedProminent).tint(brand)
                     } else {
-                        Button("Install for Safari") { control.install(scripts) }
+                        Button("Install for Safari") { control.syncScript(install: true) }
                             .controlSize(.large).buttonStyle(.borderedProminent).tint(brand)
                     }
                     Button("Choose folder…") { control.selectFolder() }.buttonStyle(.link)
@@ -340,9 +316,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         control.start()
-        control.checkInstalled()
+        control.syncScript()
         if args.contains("--install-for-safari") {
-            control.install(scripts)
+            control.syncScript(install: true)
             if !control.installed || !control.issue.isEmpty { showSetup() }
             return
         }

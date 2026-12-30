@@ -62,3 +62,13 @@ Check GitHub Releases daily by default independently of offline translation. Off
 | Later / skip | Delay 24 hours / ignore that version |
 | Invalid download / valid install | Preserve app / replace and relaunch |
 | Managed script / edited script | Upgrade / preserve |
+
+## 1.0.0 persistent Safari setup
+Use the standard extension scripts path unless a saved selection exists. Resolve a persistent folder bookmark on every launch and retry, renew stale bookmarks, migrate stored paths, and install natively within the access scope. Never silently replace modified files.
+
+| Case | Expected |
+|---|---|
+| First launch with existing matching script | Recognize and remember without rewriting |
+| Saved folder moved or app restarted | Resolve bookmark, refresh location and reuse |
+| Permission denied | Keep selection, guide user to grant access |
+| Stable release | Version and ZIP match v1.0.0, beta.2 offers it |

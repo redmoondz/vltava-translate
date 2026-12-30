@@ -3,17 +3,17 @@
 ## First run
 
 1. Install the free [Userscripts extension](https://apps.apple.com/app/userscripts/id1463298887) and open it once. In Safari → Settings → Extensions, enable Userscripts for the sites you want to translate.
-2. [Download the Apple silicon ZIP](https://github.com/redmoondz/vltava-translate/releases/download/v0.2.0-beta.1/Vltava-Translate-0.2.0-beta.1-arm64.zip), unzip it, move **Vltava Translate** to Applications and open it.
+2. [Download the Apple silicon ZIP](https://github.com/redmoondz/vltava-translate/releases/download/v1.0.0/Vltava-Translate-1.0.0-arm64.zip), unzip it, move **Vltava Translate** to Applications and open it.
 3. Click **Install for Safari**. If you already use a custom Userscripts folder, choose **Choose folder…** instead. Open the Userscripts toolbar menu once, wait for it to load, then reload a [Czech page](https://pid.cz/jizdne-a-tarif/).
 4. Click **CS** on the page and select Russian or English. Click **Original** to switch back. Closing the setup window keeps the app in the menu bar.
 
-This beta requires Apple silicon and macOS 14 or newer. It is locally signed without Apple notarization. If macOS blocks launch, check the download source and follow [Apple's instructions](https://support.apple.com/en-us/102445) only if you trust the build.
+This release requires Apple silicon and macOS 14 or newer. It is locally signed without Apple notarization. If macOS blocks launch, check the download source and follow [Apple's instructions](https://support.apple.com/en-us/102445) only if you trust the build.
 
 If the app cannot access the default folder, use **Choose folder…** and select the folder shown in Userscripts. If another version of the script exists there, move it aside before installing. No unrelated scripts are replaced. Only run one helper at a time.
 
 ## Login and updates
 
-Starting with 0.2.0-beta.2, the first launch asks whether to open Vltava when you sign in. Change **Open at Login** in the menu bar at any time. Login starts the helper without opening Setup.
+Starting with 1.0.0, the first launch asks whether to open Vltava when you sign in. Change **Open at Login** in the menu bar at any time. Login starts the helper without opening Setup.
 
 The app checks GitHub Releases daily. Turn off automatic checks in the menu bar to avoid background update requests. You can also choose **Check for Updates…** there. Checks send no page content or API keys. Local translation works offline.
 
@@ -33,7 +33,7 @@ Only stable versions are offered by default. Select **Include beta versions** in
 1. Open [Create a Translator resource](https://portal.azure.com/#create/Microsoft.CognitiveServicesTextTranslation) and sign in. You need an active Azure subscription. New account setup may require a phone and card. Read the [account terms](https://azure.microsoft.com/en-us/pricing/purchase-options/azure-account) before activating a billing plan.
 2. Choose the standalone Translator resource, a subscription and a resource group. Suggested group name is **vltava-translate**. Use **Global**, a unique resource name and **Free F0**. Verify the review screen before selecting Create. If only S1 is offered, stop and check for an existing F0 resource. One F0 resource is available per subscription.
 3. After deployment open the resource's **Keys and Endpoint** page. Keep the key private. Never paste the key into chat, web pages, the userscript, logs or Git.
-4. For this beta's key-only setup, create a **Global** Translator resource. Enter its API key in the app and click **Connect**. Keys entered here are stored in macOS Keychain. Use **Change key** to replace one or **Disconnect** to remove it. Choosing a key does not enable translation across sites.
+4. For this release's key-only setup, create a **Global** Translator resource. Enter its API key in the app and click **Connect**. Keys entered here are stored in macOS Keychain. Use **Change key** to replace one or **Disconnect** to remove it. Choosing a key does not enable translation across sites.
 5. On the public PID test page choose Azure, then Russian. Confirm the result before enabling any automatic cloud setting. Azure mode uses the [European data endpoint](https://learn.microsoft.com/en-us/azure/ai-services/translator/region-support). The app does not change your subscription.
 
 F0 stops at 2 million characters per subscription month. S1 charges from the first character after switching. The helper does not know your resource tier. Verify F0 in the portal and check usage there. Each target is billed separately. [Microsoft FAQ](https://www.microsoft.com/en-us/translator/business/faq/) · [Resource guide](https://learn.microsoft.com/en-us/azure/ai-services/translator/how-to/create-translator-resource)

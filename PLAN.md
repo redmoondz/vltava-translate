@@ -28,3 +28,6 @@ The offline route uses direct OPUS for both targets. A test revealed a currency 
 1. Test first-open and background behavior, release filtering, choices and script upgrades.
 2. Integrate login service, GitHub checks, verified installation and script refresh.
 3. Verify menu states, stable default, optional beta checkbox and preservation of edits. Run all four gates, WebKit and Swift checks before merge.
+
+## Stable 1.0.0
+Test and implement persistent Safari access and native installation. Verify the archive and all gates. Publish the stable release, exercise the beta.2 upgrade locally and recheck translation and persistence on restart.

@@ -2,14 +2,14 @@
 
 Translate Czech websites into Russian or English in Safari. The menu bar app includes both offline models. It needs no terminal, package manager or additional Python installation.
 
-## Install the Mac beta
+## Install the Mac app
 
 1. Install the free [Userscripts extension](https://apps.apple.com/app/userscripts/id1463298887) and open it once. In Safari → Settings → Extensions, enable Userscripts for the sites you want to translate.
-2. [Download the Apple silicon ZIP](https://github.com/redmoondz/vltava-translate/releases/download/v0.2.0-beta.1/Vltava-Translate-0.2.0-beta.1-arm64.zip), unzip it, move **Vltava Translate** to Applications and open it.
+2. [Download the Apple silicon ZIP](https://github.com/redmoondz/vltava-translate/releases/download/v1.0.0/Vltava-Translate-1.0.0-arm64.zip), unzip it, move **Vltava Translate** to Applications and open it.
 3. Click **Install for Safari**. If you already use a custom Userscripts folder, choose **Choose folder…** instead. Open the Userscripts toolbar menu once, wait for it to load, then reload a [Czech page](https://pid.cz/jizdne-a-tarif/).
 4. Click **CS** on the page and select Russian or English. Click **Original** to switch back. Closing the setup window keeps the app in the menu bar.
 
-This beta requires Apple silicon and macOS 14 or newer. It is locally signed without Apple notarization. If macOS blocks launch, check the download source and follow [Apple's instructions](https://support.apple.com/en-us/102445) only if you trust the build.
+This release requires Apple silicon and macOS 14 or newer. It is locally signed without Apple notarization. If macOS blocks launch, check the download source and follow [Apple's instructions](https://support.apple.com/en-us/102445) only if you trust the build.
 
 <img src="macos/Setup.png" alt="Vltava Translate setup with Install for Safari and one optional API key field" width="430">
 
@@ -19,7 +19,7 @@ This beta requires Apple silicon and macOS 14 or newer. It is locally signed wit
 
 ## Development
 
-The commands below are for building from source. The beta includes everything needed at runtime except the free Userscripts extension. See the [specification](SPECS.md) and [implementation plan](PLAN.md) for details.
+The commands below are for building from source. The app includes everything needed at runtime except the free Userscripts extension. See the [specification](SPECS.md) and [implementation plan](PLAN.md) for details.
 
 ## Rebuild
 
@@ -47,6 +47,6 @@ Use Apple silicon, macOS 14 or newer, Swift with the macOS SDK, uv and the two c
 
 Quit any running Vltava helper first. Run `VLTAVA_ZIP=/path/to/archive.zip uv run pytest tests/release.py` to check clean extraction, the payload, a repeated script install, startup, both offline translations, shutdown and code signing. Standard development launchers in outputs work separately with the local environment. The optional source launcher reads an untracked project-root configuration file. Never include a key in the userscript or in a release.
 
-## Desktop updates from 0.2.0-beta.2
+## Desktop updates from 1.0.0
 
 See [Login and updates](outputs/Getting%20Started.md#login-and-updates) for the first-run choice and beta opt-in. For release builds, keep the full VltavaVersion in macos/package.py consistent with the ZIP name and GitHub tag. Publish Vltava-Translate-VERSION-arm64.zip under vVERSION and mark beta releases as prereleases. The updater relies on the repository and GitHub's SHA-256 asset digest. Ad hoc signing checks bundle integrity but does not authenticate the publisher independently of GitHub.

@@ -6,7 +6,7 @@ test "$(uname -m)" = arm64
 mkdir -p work/licenses
 stage=$(mktemp -d "$PWD/work/beta.XXXXXX")
 app="$stage/Vltava Translate.app"
-zip="$stage/Vltava-Translate-0.2.0-beta.2-arm64.zip"
+zip="$stage/Vltava-Translate-1.0.0-arm64.zip"
 fetch() {
     local url="$1" path="$2" digest="$3"
     if ! test -f "$path"; then

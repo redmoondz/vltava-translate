@@ -20,7 +20,7 @@ def test_mac_archive(tmp_path):
     assert list(stage.iterdir()) == [app]
     contents = app / "Contents"
     info = plistlib.loads((contents / "Info.plist").read_bytes())
-    assert info["CFBundleShortVersionString"] == "0.2.0" and info["LSUIElement"]
+    assert info["CFBundleShortVersionString"] == "1.0.0" and info["LSUIElement"]
     assert os.access(contents / "MacOS" / info["CFBundleExecutable"], os.X_OK)
     resources = contents / "Resources"
     for name in (
