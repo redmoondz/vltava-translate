@@ -3,13 +3,17 @@
 ## First run
 
 1. Install the free [Userscripts extension](https://apps.apple.com/app/userscripts/id1463298887) and open it once. In Safari → Settings → Extensions, enable Userscripts for the sites you want to translate.
-2. [Download the Apple silicon ZIP](https://github.com/redmoondz/vltava-translate/releases/download/v1.0.0/Vltava-Translate-1.0.0-arm64.zip), unzip it, move **Vltava Translate** to Applications and open it.
+2. [Download the Apple silicon ZIP](https://github.com/redmoondz/vltava-translate/releases/download/v1.1.0/Vltava-Translate-1.1.0-arm64.zip), unzip it, move **Vltava Translate** to Applications and open it.
 3. Click **Install for Safari**. If you already use a custom Userscripts folder, choose **Choose folder…** instead. Open the Userscripts toolbar menu once, wait for it to load, then reload a [Czech page](https://pid.cz/jizdne-a-tarif/).
 4. Click **CS** on the page and select Russian or English. Click **Original** to switch back. Closing the setup window keeps the app in the menu bar.
 
 This release requires Apple silicon and macOS 14 or newer. It is locally signed without Apple notarization. If macOS blocks launch, check the download source and follow [Apple's instructions](https://support.apple.com/en-us/102445) only if you trust the build.
 
 If the app cannot access the default folder, use **Choose folder…** and select the folder shown in Userscripts. If another version of the script exists there, move it aside before installing. No unrelated scripts are replaced. Only run one helper at a time.
+
+## Missing Safari script
+
+If a warning appears in the menu bar, open Vltava Translate. When a saved folder is missing, click **Choose folder…** and select the folder shown in Userscripts. If only the script is missing, use **Install for Safari** to reinstall it in the saved folder or choose another folder. Reopening the window checks the location again.
 
 ## Login and updates
 

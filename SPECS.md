@@ -75,3 +75,4 @@ Use the standard extension scripts path unless a saved selection exists. Resolve
 | Saved folder missing on launch or reopening setup | Show a menu warning and prompt to select the Userscripts folder. Do not recreate the old path. |
 | Script missing in a saved folder | Offer explicit installation or a different folder. Keep first-time setup neutral. |
 | Valid folder reselected | Save the selection and clear the warning. |
+| Stable 1.1.0 | Version 1.1.0, build 1100, matching ZIP name and digest accepted by the previous stable updater. |

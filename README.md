@@ -5,7 +5,7 @@ Translate Czech websites into Russian or English in Safari. The menu bar app inc
 ## Install the Mac app
 
 1. Install the free [Userscripts extension](https://apps.apple.com/app/userscripts/id1463298887) and open it once. In Safari → Settings → Extensions, enable Userscripts for the sites you want to translate.
-2. [Download the Apple silicon ZIP](https://github.com/redmoondz/vltava-translate/releases/download/v1.0.0/Vltava-Translate-1.0.0-arm64.zip), unzip it, move **Vltava Translate** to Applications and open it.
+2. [Download the Apple silicon ZIP](https://github.com/redmoondz/vltava-translate/releases/download/v1.1.0/Vltava-Translate-1.1.0-arm64.zip), unzip it, move **Vltava Translate** to Applications and open it.
 3. Click **Install for Safari**. If you already use a custom Userscripts folder, choose **Choose folder…** instead. Open the Userscripts toolbar menu once, wait for it to load, then reload a [Czech page](https://pid.cz/jizdne-a-tarif/).
 4. Click **CS** on the page and select Russian or English. Click **Original** to switch back. Closing the setup window keeps the app in the menu bar.
 
@@ -45,7 +45,7 @@ Run `uv run ruff check .`, `uv run ruff format --check .`, `uv run pyright`, and
 
 Use Apple silicon, macOS 14 or newer, Swift with the macOS SDK, uv and the two converted model directories. Run `./macos/build.sh`. It verifies the upstream runtime and license downloads, assembles and signs the app, and prints the ZIP path and SHA-256. The OPUS model directories are the only required models for the ZIP.
 
-Quit any running Vltava helper first. Run `VLTAVA_ZIP=/path/to/archive.zip uv run pytest tests/release.py` to check clean extraction, the payload, a repeated script install, startup, both offline translations, shutdown and code signing. Standard development launchers in outputs work separately with the local environment. The optional source launcher reads an untracked project-root configuration file. Never include a key in the userscript or in a release.
+Quit any running Vltava helper first or set VLTAVA_TEST_PORT to a free loopback port to test alongside it. Run `VLTAVA_ZIP=/path/to/archive.zip uv run pytest tests/release.py` to check clean extraction, the payload, a repeated script install, startup, both offline translations, shutdown and code signing. Standard development launchers in outputs work separately with the local environment. The optional source launcher reads an untracked project-root configuration file. Never include a key in the userscript or in a release.
 
 ## Desktop updates from 1.0.0
 

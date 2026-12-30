@@ -20,7 +20,9 @@ def test_mac_archive(tmp_path):
     assert list(stage.iterdir()) == [app]
     contents = app / "Contents"
     info = plistlib.loads((contents / "Info.plist").read_bytes())
-    assert info["CFBundleShortVersionString"] == "1.0.0" and info["LSUIElement"]
+    assert info["CFBundleShortVersionString"] == info["VltavaVersion"] == "1.1.0"
+    assert info["CFBundleVersion"] == "1100" and info["LSUIElement"]
+    assert archive.name == "Vltava-Translate-1.1.0-arm64.zip"
     assert os.access(contents / "MacOS" / info["CFBundleExecutable"], os.X_OK)
     resources = contents / "Resources"
     for name in (
@@ -58,6 +60,9 @@ def test_mac_archive(tmp_path):
         "outputs/VltavaTranslate.user.js"
     ).read_bytes()
     assert len(list(dest.iterdir())) == 1
+    port = int(os.environ.get("VLTAVA_TEST_PORT", "17831"))
+    if port != 17831:
+        cmd = [*cmd[:-2], "-c", f"import desktop; desktop.serve(None, {port})"]
     child = subprocess.Popen(
         cmd, cwd=tmp_path, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE
     )
@@ -66,7 +71,7 @@ def test_mac_archive(tmp_path):
         assert select.select([child.stdout], [], [], 10)[0]
         assert child.stdout.readline() == b"LOCAL\n"
         for provider, target in (("local", "ru"), ("local", "en"), ("azure", "ru")):
-            connection = HTTPConnection("127.0.0.1", 17831, timeout=18)
+            connection = HTTPConnection("127.0.0.1", port, timeout=18)
             connection.request(
                 "POST",
                 "/translate",

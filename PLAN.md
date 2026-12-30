@@ -34,3 +34,6 @@ Test and implement persistent Safari access and native installation. Verify the 
 
 ## Missing Userscripts location
 Distinguish a missing saved folder from a missing script. Recheck on opening Setup, keep login silent, and show recovery actions in Setup and a warning in the menu bar. Verify both themes and recovery without changing the installed copy.
+
+## Stable 1.1.0
+Verify recovery messages, the packaged helper and compatibility with the 1.0.0 updater. Publish the Apple silicon ZIP and verify the stable GitHub asset digest.
