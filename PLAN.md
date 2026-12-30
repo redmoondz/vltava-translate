@@ -31,3 +31,6 @@ The offline route uses direct OPUS for both targets. A test revealed a currency 
 
 ## Stable 1.0.0
 Test and implement persistent Safari access and native installation. Verify the archive and all gates. Publish the stable release, exercise the beta.2 upgrade locally and recheck translation and persistence on restart.
+
+## Missing Userscripts location
+Distinguish a missing saved folder from a missing script. Recheck on opening Setup, keep login silent, and show recovery actions in Setup and a warning in the menu bar. Verify both themes and recovery without changing the installed copy.

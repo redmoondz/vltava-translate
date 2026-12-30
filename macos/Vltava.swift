@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 private let product = "Vltava Translate"
@@ -27,6 +28,7 @@ final class Controller: ObservableObject {
     private let keychain = Keychain(service: "com.redmoondz.vltava-translate.azure")
     @Published var installed = false
     @Published var issue = ""
+    @Published var needsFolder = false
     @Published var selected = settings.string(forKey: "configPath")
     private var service: Process?
     private var input: Pipe?
@@ -132,6 +134,7 @@ final class Controller: ObservableObject {
 
     func syncScript(install: Bool = false, selected: URL? = nil) {
         issue = ""
+        needsFolder = false
         installed = false
         if install && selected == nil && scriptFolder.location.path == ScriptFolder.standard.path {
             guard let url = appURL() else {
@@ -150,13 +153,13 @@ final class Controller: ObservableObject {
         do {
             try scriptFolder.sync(source, install: install, selected: selected)
             installed = true
-        } catch ScriptFolder.Failure.missing {
-            return
-        } catch ScriptFolder.Failure.modified {
-            issue = "The existing script was left unchanged. Move it aside to install this version."
-        } catch ScriptFolder.Failure.unsafe {
-            issue = "Choose a real folder and script file without symbolic links."
+        } catch let failure as ScriptFolder.Failure {
+            let firstSetup = settings.string(forKey: "scriptFolder") == nil && !install
+            if firstSetup && (failure == .missing || failure == .folderMissing) { return }
+            issue = failure.localizedDescription
+            needsFolder = failure == .folderMissing
         } catch CocoaError.fileReadNoPermission, CocoaError.fileWriteNoPermission {
+            needsFolder = true
             issue = "Use Choose folder… to grant access to your Userscripts folder."
         } catch {
             issue = "Safari script: " + error.localizedDescription
@@ -205,28 +208,41 @@ struct Setup: View {
             }
             Divider()
             VStack(alignment: .leading, spacing: 10) {
-                Label(control.installed ? "Script installed" : "Connect Safari", systemImage: control.installed ? "checkmark.circle.fill" : "safari")
-                    .font(.headline)
-                Text(control.installed ?
-                     "Enable Userscripts in Safari and allow your sites. Open its toolbar menu once, then reload a Czech page and click CS." :
-                     "This adds one script to Userscripts, a free Safari extension. You decide which sites it can read.")
-                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    .lineSpacing(2)
+                Label {
+                    Text(control.installed ? "Script installed" : "Connect Safari")
+                } icon: {
+                    if control.issue.isEmpty {
+                        Image(systemName: control.installed ? "checkmark.circle.fill" : "safari")
+                    } else {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    }
+                }.font(.headline)
+                if control.issue.isEmpty {
+                    Text(control.installed ?
+                         "Enable Userscripts in Safari and allow your sites. Open its toolbar menu once, then reload a Czech page and click CS." :
+                         "Install the script for the free Userscripts extension. For a custom location, click Choose folder… and select the folder shown in Userscripts.")
+                        .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        .lineSpacing(2)
+                } else {
+                    Text(control.issue).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
+                }
                 HStack(spacing: 16) {
                     if control.installed {
                         Button("Open Userscripts") {
                             if let url = control.appURL() { NSWorkspace.shared.open(url) }
                             else { NSWorkspace.shared.open(URL(string: "https://apps.apple.com/app/userscripts/id1463298887")!) }
                         }.controlSize(.large).buttonStyle(.borderedProminent).tint(brand)
-                    } else {
+                    } else if !control.needsFolder {
                         Button("Install for Safari") { control.syncScript(install: true) }
                             .controlSize(.large).buttonStyle(.borderedProminent).tint(brand)
                     }
-                    Button("Choose folder…") { control.selectFolder() }.buttonStyle(.link)
+                    if control.needsFolder {
+                        Button("Choose folder…") { control.selectFolder() }
+                            .controlSize(.large).buttonStyle(.borderedProminent).tint(brand)
+                    } else {
+                        Button("Choose folder…") { control.selectFolder() }.buttonStyle(.link)
+                    }
                 }.padding(.top, 4)
-                if !control.issue.isEmpty {
-                    Text(control.issue).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
-                }
             }
             Divider()
             VStack(alignment: .leading, spacing: 8) {
@@ -289,11 +305,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let updates = UpdateController()
     var item: NSStatusItem!
     var window: NSWindow?
+    private var scriptWarning: AnyCancellable?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.button?.image = NSImage(systemSymbolName: "character.bubble", accessibilityDescription: product)
-        item.button?.toolTip = product
+        scriptWarning = control.$issue.sink { [weak self] issue in
+            let symbol = issue.isEmpty ? "character.bubble" : "exclamationmark.triangle"
+            let hint = issue.isEmpty ? product : product + " — " + issue
+            self?.item.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: hint)
+            self?.item.button?.toolTip = hint
+        }
         let menu = NSMenu()
         func add(_ name: String, _ action: Selector, key: String = "") {
             menu.addItem(withTitle: name, action: action, keyEquivalent: key).target = self
@@ -316,17 +337,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         control.start()
-        control.syncScript()
         if args.contains("--install-for-safari") {
             control.syncScript(install: true)
-            if !control.installed || !control.issue.isEmpty { showSetup() }
+            if !control.installed || !control.issue.isEmpty { presentSetup() }
             return
         }
-        if !args.contains("--updated") && login.launch() { showSetup() }
+        control.syncScript()
+        if !args.contains("--updated") && login.launch() { presentSetup() }
         updates.start()
     }
 
     @objc func showSetup() {
+        control.syncScript()
+        presentSetup()
+    }
+
+    private func presentSetup() {
         if window == nil {
             let view = NSHostingController(rootView: Setup(control: control))
             let win = NSWindow(contentViewController: view)

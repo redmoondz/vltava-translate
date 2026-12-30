@@ -24,7 +24,23 @@ enum ScriptRefresh {
 }
 
 struct ScriptFolder {
-    enum Failure: Error { case modified, missing, unsafe }
+    enum Failure: LocalizedError {
+        case modified, missing, folderMissing, unsafe
+
+        var errorDescription: String? {
+            switch self {
+            case .folderMissing:
+                return "Userscripts folder not found. Click Choose folder… and select the folder shown in Userscripts."
+            case .missing:
+                return "Vltava script not found. Click Install for Safari to add it here, or Choose folder… if Userscripts uses a different folder."
+            case .modified:
+                return "The existing script was left unchanged. Move it aside to install this version."
+            case .unsafe:
+                return "Choose a real folder and script file without symbolic links."
+            }
+        }
+    }
+
     static let standard = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Containers/com.userscripts.macos.Userscripts-Extension/Data/Documents/scripts", isDirectory: true)
     let defaults: UserDefaults
@@ -52,7 +68,15 @@ struct ScriptFolder {
         guard folder.standardizedFileURL.path == folder.resolvingSymlinksInPath().path else {
             throw Failure.unsafe
         }
-        if install { try fm.createDirectory(at: folder, withIntermediateDirectories: true) }
+        do {
+            let attributes = try fm.attributesOfItem(atPath: folder.path)
+            guard attributes[.type] as? FileAttributeType == .typeDirectory else { throw Failure.folderMissing }
+        } catch CocoaError.fileReadNoSuchFile {
+            // Only initialize the default directory on an explicit first install.
+            guard install, selected == nil, defaults.string(forKey: "scriptFolder") == nil,
+                  folder.path == Self.standard.path else { throw Failure.folderMissing }
+            try fm.createDirectory(at: folder, withIntermediateDirectories: false)
+        }
         let target = folder.appendingPathComponent(source.lastPathComponent)
         let bundled = try Data(contentsOf: source)
         do {

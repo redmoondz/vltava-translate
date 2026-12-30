@@ -72,3 +72,6 @@ Use the standard extension scripts path unless a saved selection exists. Resolve
 | Saved folder moved or app restarted | Resolve bookmark, refresh location and reuse |
 | Permission denied | Keep selection, guide user to grant access |
 | Stable release | Version and ZIP match v1.0.0, beta.2 offers it |
+| Saved folder missing on launch or reopening setup | Show a menu warning and prompt to select the Userscripts folder. Do not recreate the old path. |
+| Script missing in a saved folder | Offer explicit installation or a different folder. Keep first-time setup neutral. |
+| Valid folder reselected | Save the selection and clear the warning. |

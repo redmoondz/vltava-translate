@@ -85,10 +85,27 @@ let saved = try Data(contentsOf: file)
 assert(saved == Data("edited".utf8))
 try fm.removeItem(at: file)
 do { try second.sync(source, install: false); assertionFailure() }
-catch ScriptFolder.Failure.missing {}
+catch ScriptFolder.Failure.missing {
+    let hint = ScriptFolder.Failure.missing.localizedDescription
+    assert(hint.contains("Install for Safari") && hint.contains("Choose folder"))
+}
 assert(!fm.fileExists(atPath: file.path))
 try second.sync(source, install: true)
 assert(fm.fileExists(atPath: file.path))
+try fm.removeItem(at: moved)
+for install in [false, true] {
+    do { try second.sync(source, install: install); assertionFailure() }
+    catch ScriptFolder.Failure.folderMissing {
+        let hint = ScriptFolder.Failure.folderMissing.localizedDescription
+        assert(hint.contains("Choose folder") && hint.contains("Userscripts"))
+    }
+    assert(!fm.fileExists(atPath: moved.path))
+    assert(defaults.string(forKey: "scriptFolder") == moved.path)
+}
+try fm.createDirectory(at: folder, withIntermediateDirectories: false)
+try second.sync(source, install: true, selected: folder)
+assert(defaults.string(forKey: "scriptFolder") == folder.path)
+try ScriptFolder(defaults: defaults).sync(source, install: false)
 """)
     binary = tmp_path / "folder"
     subprocess.run(
