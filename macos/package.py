@@ -107,6 +107,7 @@ def assemble(app: Path):
         "CFBundleShortVersionString": "1.3.0",
         "CFBundleVersion": "1300",
         "VltavaVersion": "1.3.0",
+        "VltavaReleaseDate": "2026-12-30",
         "CFBundleIconFile": "Vltava",
         "LSMinimumSystemVersion": "14.0",
         "LSUIElement": True,

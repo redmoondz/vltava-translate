@@ -197,6 +197,9 @@ struct Setup: View {
                     Text(product).font(.system(size: 24, weight: .semibold))
                     Text("Czech to Russian or English in Safari")
                         .foregroundStyle(.secondary)
+                    if let caption = releaseCaption(Bundle.main.infoDictionary ?? [:]) {
+                        Text(verbatim: caption).font(.caption).foregroundStyle(.secondary)
+                    }
                 }
                 Spacer()
             }

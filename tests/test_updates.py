@@ -32,6 +32,10 @@ def test_updater(tmp_path: Path):
     main.write_text(
         """
 import Foundation
+assert(releaseCaption(["VltavaVersion": "2.0.0", "VltavaReleaseDate": "2026-12-30"])
+    == "Version 2.0.0 · Released 2026-12-30")
+assert(releaseCaption(["VltavaVersion": "2.0.0"]) == "Version 2.0.0")
+assert(releaseCaption([:]) == nil)
 let digest = "DIGEST"
 func release(_ v: String, _ beta: Bool = false, _ hash: String? = "sha256:" + digest,
              _ host: String = "github.com") -> Release {

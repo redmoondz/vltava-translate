@@ -22,6 +22,7 @@ def test_mac_archive(tmp_path):
     info = plistlib.loads((contents / "Info.plist").read_bytes())
     assert info["CFBundleShortVersionString"] == info["VltavaVersion"] == "1.3.0"
     assert info["CFBundleVersion"] == "1300" and info["LSUIElement"]
+    assert info["VltavaReleaseDate"] == "2026-12-30"
     assert archive.name == "Vltava-Translate-1.3.0-arm64.zip"
     assert os.access(contents / "MacOS" / info["CFBundleExecutable"], os.X_OK)
     resources = contents / "Resources"

@@ -1,6 +1,13 @@
 import AppKit
 import CryptoKit
 
+func releaseCaption(_ info: [String: Any]) -> String? {
+    guard let version = info["VltavaVersion"] as? String, !version.isEmpty else { return nil }
+    let label = "Version \(version)"
+    guard let date = info["VltavaReleaseDate"] as? String, !date.isEmpty else { return label }
+    return "\(label) · Released \(date)"
+}
+
 struct UpdatePolicy {
     let defaults: UserDefaults
 
