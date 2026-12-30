@@ -1,6 +1,6 @@
 [project]
 name = "vltava-translate"
-version = "0.2.0b1"
+version = "0.2.0b2"
 requires-python = ">=3.13"
 dependencies = [
     "ctranslate2>=4.9.5",

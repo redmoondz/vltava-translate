@@ -46,3 +46,7 @@ Run `uv run ruff check .`, `uv run ruff format --check .`, `uv run pyright`, and
 Use Apple silicon, macOS 14 or newer, Swift with the macOS SDK, uv and the two converted model directories. Run `./macos/build.sh`. It verifies the upstream runtime and license downloads, assembles and signs the app, and prints the ZIP path and SHA-256. The OPUS model directories are the only required models for the ZIP.
 
 Quit any running Vltava helper first. Run `VLTAVA_ZIP=/path/to/archive.zip uv run pytest tests/release.py` to check clean extraction, the payload, a repeated script install, startup, both offline translations, shutdown and code signing. Standard development launchers in outputs work separately with the local environment. The optional source launcher reads an untracked project-root configuration file. Never include a key in the userscript or in a release.
+
+## Desktop updates from 0.2.0-beta.2
+
+See [Login and updates](outputs/Getting%20Started.md#login-and-updates) for the first-run choice and beta opt-in. For release builds, keep the full VltavaVersion in macos/package.py consistent with the ZIP name and GitHub tag. Publish Vltava-Translate-VERSION-arm64.zip under vVERSION and mark beta releases as prereleases. The updater relies on the repository and GitHub's SHA-256 asset digest. Ad hoc signing checks bundle integrity but does not authenticate the publisher independently of GitHub.

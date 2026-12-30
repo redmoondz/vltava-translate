@@ -11,6 +11,14 @@ This beta requires Apple silicon and macOS 14 or newer. It is locally signed wit
 
 If the app cannot access the default folder, use **Choose folder…** and select the folder shown in Userscripts. If another version of the script exists there, move it aside before installing. No unrelated scripts are replaced. Only run one helper at a time.
 
+## Login and updates
+
+Starting with 0.2.0-beta.2, the first launch asks whether to open Vltava when you sign in. Change **Open at Login** in the menu bar at any time. Login starts the helper without opening Setup.
+
+The app checks GitHub Releases daily. Turn off automatic checks in the menu bar to avoid background update requests. You can also choose **Check for Updates…** there. Checks send no page content or API keys. Local translation works offline.
+
+Only stable versions are offered by default. Select **Include beta versions** in the app window to also receive prereleases. Install to download and restart, ask for a reminder in 24 hours, or skip that release. The app refreshes its unchanged Safari script in the saved folder. If you have edited the script, back it up and move it aside before reinstalling.
+
 ## Reading
 
 - **Always translate Czech** applies to future pages tagged as Czech. Russian is the initial choice. Selecting another language saves that target. Pages on a .cz host with other or missing language tags get a manual button only.

@@ -23,3 +23,8 @@ Meet the cases in SPECS.md. Include a launch command, install notes, a results t
 
 ## Verification record
 The offline route uses direct OPUS for both targets. A test revealed a currency error, so the helper checks numeric output and flags preserved text. The model exits after 20 seconds of inactivity. Local API, process, WebKit and live site tests passed. Live Azure translation and real quota probes passed. Synthetic 403001 responses reproduced the free-quota case. The WebKit tests used an adapter for Userscripts. Safari permissions remain outside this check.
+
+## Login and updates
+1. Test first-open and background behavior, release filtering, choices and script upgrades.
+2. Integrate login service, GitHub checks, verified installation and script refresh.
+3. Verify menu states, stable default, optional beta checkbox and preservation of edits. Run all four gates, WebKit and Swift checks before merge.

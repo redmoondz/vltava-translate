@@ -138,7 +138,22 @@ final class Controller: ObservableObject {
         let source = runtime.deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("lib/python3.13/site-packages/VltavaTranslate.user.js")
         let target = folder.appendingPathComponent("VltavaTranslate.user.js")
-        installed = FileManager.default.contentsEqual(atPath: source.path, andPath: target.path)
+        guard settings.string(forKey: "scriptFolder") != nil else {
+            installed = FileManager.default.contentsEqual(atPath: source.path, andPath: target.path)
+            return
+        }
+        do {
+            let previous = settings.string(forKey: "scriptDigest") ?? ScriptRefresh.betaOne
+            installed = try ScriptRefresh.refresh(source: source, target: target, previous: previous)
+            if installed {
+                settings.set(ScriptRefresh.digest(try Data(contentsOf: source)), forKey: "scriptDigest")
+            } else if FileManager.default.fileExists(atPath: target.path) {
+                issue = "The existing Safari script was left unchanged. Move it aside to install this version."
+            }
+        } catch {
+            installed = false
+            issue = "Could not update the Safari script. Choose its folder again."
+        }
     }
 
     func install(_ folder: URL) {
@@ -162,7 +177,7 @@ final class Controller: ObservableObject {
             task.waitUntilExit()
             if task.terminationStatus == 0 {
                 settings.set(folder.path, forKey: "scriptFolder")
-                installed = true
+                checkInstalled()
                 return
             }
             if task.terminationStatus == 3 {
@@ -186,6 +201,7 @@ final class Controller: ObservableObject {
 
 struct Setup: View {
     @ObservedObject var control: Controller
+    @AppStorage("includeBetas") private var includeBetas = false
     private func connect() {
         if control.connect(control.inputKey) {
             control.inputKey = ""
@@ -272,6 +288,8 @@ struct Setup: View {
                 }
             }
             Divider()
+            Toggle("Include beta versions", isOn: $includeBetas)
+                .toggleStyle(.checkbox)
             HStack {
                 Text("Close this window to keep translating from the menu bar.")
                     .font(.caption).foregroundStyle(.secondary)
@@ -288,8 +306,11 @@ struct Setup: View {
     }
 }
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let control = Controller()
+    let login = LoginController()
+    let updates = UpdateController()
     var item: NSStatusItem!
     var window: NSWindow?
 
@@ -298,11 +319,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.button?.image = NSImage(systemSymbolName: "character.bubble", accessibilityDescription: product)
         item.button?.toolTip = product
         let menu = NSMenu()
-        for (name, action) in [("Vltava Translate…", #selector(showSetup)), ("Restart Helper", #selector(restart)), ("Licenses", #selector(licenses)), ("Quit Vltava Translate", #selector(quit))] {
-            let option = NSMenuItem(title: name, action: action, keyEquivalent: action == #selector(quit) ? "q" : "")
-            option.target = self
-            menu.addItem(option)
+        func add(_ name: String, _ action: Selector, key: String = "") {
+            menu.addItem(withTitle: name, action: action, keyEquivalent: key).target = self
         }
+        add("Vltava Translate…", #selector(showSetup))
+        add("Restart Helper", #selector(restart))
+        menu.addItem(.separator())
+        login.configure(menu)
+        updates.configure(menu)
+        menu.addItem(.separator())
+        add("Licenses", #selector(licenses))
+        add("Quit Vltava Translate", #selector(quit), key: "q")
         item.menu = menu
         let args = CommandLine.arguments
         if let n = args.firstIndex(of: "--azure-config"), args.indices.contains(n+1) {
@@ -314,8 +341,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         control.start()
         control.checkInstalled()
-        if args.contains("--install-for-safari") { control.install(scripts) }
-        if !control.installed || !control.issue.isEmpty || !args.contains("--install-for-safari") { showSetup() }
+        if args.contains("--install-for-safari") {
+            control.install(scripts)
+            if !control.installed || !control.issue.isEmpty { showSetup() }
+            return
+        }
+        if !args.contains("--updated") && login.launch() { showSetup() }
+        updates.start()
     }
 
     @objc func showSetup() {
@@ -349,7 +381,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 @main
 struct Vltava {
+    @MainActor
     static func main() {
+        UpdateController.finishIfNeeded()
         let app = NSApplication.shared
         let delegate = AppDelegate()
         app.setActivationPolicy(.accessory)

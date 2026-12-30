@@ -49,3 +49,16 @@ The worker exits after 20 idle seconds. The helper stays open until stopped by t
 | Setup | Default and custom script directories, repeat install safe, unknown file and link conflicts preserved, site permissions untouched. |
 | App lifecycle | Menu bar, first launch, port conflict, offline by default, no terminal prompt, key-only setup, secure handoff, shutdown and restart. |
 | Installed beta | Standalone translation in both languages and opt-in Azure. The downloaded ZIP checksum matches the tested archive. |
+
+## Login and updates
+Use SMAppService and a one-time first-open choice. Keep login launches silent.
+Check GitHub Releases daily by default independently of offline translation. Offer manual checks, automatic check toggle and a simple unchecked beta checkbox in the app. Verify downloads before installation and restart. Update only unchanged managed Safari scripts.
+
+| Case | Expected |
+|---|---|
+| First interactive launch, decline, relaunch | Ask once, login off, menu can enable |
+| Login or CLI | No setup prompt |
+| Stable default / beta enabled | Ignore prereleases / allow newer prereleases |
+| Later / skip | Delay 24 hours / ignore that version |
+| Invalid download / valid install | Preserve app / replace and relaunch |
+| Managed script / edited script | Upgrade / preserve |
