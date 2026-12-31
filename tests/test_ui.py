@@ -84,6 +84,72 @@ def install(page):
     expect(button(page, "Vltava Translate")).to_be_visible()
 
 
+def drag_bubble(page, x, y):
+    bubble = button(page, "Vltava Translate")
+    bubble.hover()
+    page.mouse.down()
+    page.mouse.move(x, y, steps=6)
+    page.mouse.up()
+    return bubble.bounding_box()
+
+
+def test_drag_bubble_and_restore_position(page):
+    install(page)
+    trigger = button(page, "Vltava Translate")
+    before = trigger.bounding_box()
+    assert before["width"] == 48 and before["height"] == 25
+    moved = drag_bubble(page, 180, 400)
+    assert moved["x"] == pytest.approx(156, abs=1)
+    assert moved["y"] == pytest.approx(387.5, abs=1)
+    expect(trigger).to_have_attribute("aria-expanded", "false")
+    assert page.evaluate("requests.length") == 0
+    page.reload()
+    install(page)
+    assert trigger.bounding_box() == pytest.approx(moved, abs=1)
+    open_panel(page)
+    button(page, "Russian").click()
+    expect(trigger).to_have_text("RU")
+    button(page, "English").click()
+    expect(trigger).to_have_text("EN")
+    assert trigger.bounding_box() == pytest.approx(moved, abs=1)
+
+
+def test_drag_open_panel_to_edges_and_resize(page):
+    install(page)
+    open_panel(page)
+    trigger = button(page, "Vltava Translate")
+    panel = page.get_by_role("dialog")
+    for x, y in [(1, 719), (1279, 1), (1279, 719)]:
+        moved = drag_bubble(page, x, y)
+        expect(panel).to_be_visible()
+        box = panel.bounding_box()
+        assert 0 < box["x"] < box["x"] + box["width"] < 1280
+        assert 0 < box["y"] < box["y"] + box["height"] < 720
+        if y > 360:
+            assert box["y"] + box["height"] < moved["y"]
+        else:
+            assert box["y"] > moved["y"] + moved["height"]
+    page.set_viewport_size({"width": 320, "height": 360})
+    for control in (trigger, panel):
+        box = control.bounding_box()
+        assert 0 < box["x"] < box["x"] + box["width"] < 320
+        assert 0 < box["y"] < box["y"] + box["height"] < 360
+    page.keyboard.press("Escape")
+    expect(panel).to_be_hidden()
+    trigger.press("Enter")
+    expect(panel).to_be_visible()
+
+
+def test_small_pointer_motion_still_clicks(page):
+    install(page)
+    trigger = button(page, "Vltava Translate")
+    before = trigger.bounding_box()
+    after = drag_bubble(page, before["x"] + 26, before["y"] + 14)
+    assert before == after
+    expect(page.get_by_role("dialog")).to_be_visible()
+    assert page.evaluate("localStorage.length") == 0
+
+
 def test_visibility_restore_and_switch(page):
     install(page)
     assert page.evaluate("requests.length") == 0
@@ -180,10 +246,13 @@ def test_preserved_warning(page):
     page.evaluate("""() => {window.GM.xmlHttpRequest = o => {
     o.onload({status:200,responseText:JSON.stringify({translations:JSON.parse(o.data).texts,preserved:[0]})})}}""")
     install(page)
+    before = button(page, "Vltava Translate").bounding_box()
     open_panel(page)
     button(page, "Russian").click()
     expect(page.get_by_role("status")).to_contain_text("kept in Czech")
     expect(button(page, "Vltava Translate")).to_contain_text("!")
+    expect(page.locator("#badge")).to_have_text("RU")
+    assert button(page, "Vltava Translate").bounding_box() == before
 
 
 def test_bridge_integration(page):

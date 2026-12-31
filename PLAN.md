@@ -47,3 +47,6 @@ review shared page logic and storage, rebuild pinned assets and compare with
 the supplied archive. Require all four quality gates, desktop/mobile WebKit
 checks and package verification before merging. Publish main, v1.3.0 and
 both archives with checksums and disclose physical-device coverage.
+
+## 1.4.0
+Share the smaller draggable button between editions. Verify click and drag separation, saved position, viewport bounds, rotation and panel placement in WebKit. Review both themes, run all four gates, rebuild both archives and check offline translation, signatures and checksums before local merge and tagging. Keep publication separate.

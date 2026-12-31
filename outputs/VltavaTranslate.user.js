@@ -23,9 +23,10 @@
       document.getElementById('czech-pages-host')) return;
 
   const siteKey = 'skip:' + location.hostname;
-  const [savedTarget, savedAuto, savedSkip, savedAzure, savedRetry] = await Promise.all([
+  const [savedTarget, savedAuto, savedSkip, savedAzure, savedRetry, savedPosition] = await Promise.all([
     GM.getValue('target', 'ru'), GM.getValue('auto', false), GM.getValue(siteKey, false),
-    GM.getValue('cloud',false), GM.getValue('azureRetryAt',0)
+    GM.getValue('cloud',false), GM.getValue('azureRetryAt',0),
+    GM.getValue('bubblePosition',null).catch(() => null)
   ]);
   let preferred = savedTarget === 'en' ? 'en' : 'ru';
   let provider = savedAzure ? 'azure' : 'local';
@@ -45,24 +46,148 @@
   let busy = false;
   let timer;
 
+  // BEGIN shared bubble
   const host = document.createElement('div');
   host.id = 'czech-pages-host';
-  host.style.cssText = 'all:initial!important;display:block!important;position:fixed!important;top:14px!important;right:14px!important;z-index:2147483647!important;width:auto!important;height:auto!important;direction:ltr!important;';
+  host.style.cssText = 'all:initial!important;display:block!important;position:fixed!important;inset:0!important;pointer-events:none!important;z-index:2147483647!important;direction:ltr!important;';
   const root = host.attachShadow({mode:'open'});
+  const bubbleStyles = `
+      .shell {position:absolute;
+        inset:calc(var(--edge) + env(safe-area-inset-top)) calc(var(--edge) + env(safe-area-inset-right))
+              calc(var(--edge) + env(safe-area-inset-bottom)) calc(var(--edge) + env(safe-area-inset-left))}
+      #trigger,aside {position:absolute;pointer-events:auto}
+      #trigger {width:var(--pill-width);padding:0;border:0;border-radius:99px;color:var(--blue);touch-action:none;
+        -webkit-touch-callout:none;-webkit-user-select:none;user-select:none;cursor:grab}
+      #trigger.dragging {cursor:grabbing}
+      .pill {pointer-events:none;display:flex;position:relative;align-items:center;justify-content:center;
+        width:100%;height:var(--pill-height);gap:3px;white-space:nowrap;border-radius:99px;
+        background:var(--surface);border:1px solid var(--border);box-shadow:0 2px 8px #101e371f,0 1px 2px #11244212}
+      #trigger.dragging .pill {background:var(--soft);box-shadow:0 4px 12px #101e3733}
+      @media(hover:hover) {#trigger:hover .pill {background:var(--soft)}}
+      #trigger svg {width:1.45em;height:1.45em;stroke-width:2;flex:none}
+      #badge {width:1.65em;text-align:center;font-weight:700;letter-spacing:.02em;line-height:1}
+      #badge.alert {color:var(--warn)}
+      #warning:empty {display:none}
+      #warning {position:absolute;top:-5px;right:-4px;background:var(--warn);color:var(--surface);
+        font:800 10px/13px system-ui;text-align:center;width:13px;border-radius:50%;box-shadow:0 0 0 1px var(--surface)}
+      aside {overflow:auto;overscroll-behavior:contain}
+  `;
+  const bubbleButton = `
+      <button id="trigger" aria-label="Vltava Translate" aria-expanded="false" title="Vltava Translate · Drag to move">
+        <span class="pill">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h12M8 2v3M5 8c1 3 3 5 6 7M12 5c-1 6-5 10-10 12M12 21l5-12 5 12M14 17h6"/></svg>
+          <span id="badge">CS</span><span id="warning"></span>
+        </span>
+      </button>`;
+
+  function updateBadge(code, warning) {
+    $('#badge').textContent = code;
+    $('#badge').classList.toggle('alert', code === '!');
+    $('#warning').textContent = warning ? '!' : '';
+    $('#trigger').title = error || (warning ? 'Check numbers and prices' : 'Vltava Translate · Drag to move');
+  }
+
+  function bindBubble(saved) {
+    const shell = $('.shell'), trigger = $('#trigger'), dialog = $('aside');
+    const valid = n => Number.isFinite(n) && n >= 0 && n <= 1;
+    // Fractions of the available travel keep edges anchored after a rotation.
+    let position = valid(saved?.x) && valid(saved?.y) ? saved : {x:1, y:0};
+    let drag, suppressClick = false;
+
+    function place() {
+      const width = shell.clientWidth, height = shell.clientHeight;
+      const w = trigger.offsetWidth, h = trigger.offsetHeight;
+      const x = Math.round(position.x * Math.max(0, width - w));
+      const y = Math.round(position.y * Math.max(0, height - h));
+      trigger.style.left = x + 'px';
+      trigger.style.top = y + 'px';
+      if (dialog.hidden) return;
+      const panelWidth = dialog.offsetWidth;
+      const left = Math.round(x + (w - panelWidth) / 2);
+      const below = height - y - h;
+      dialog.style.left = Math.max(0, Math.min(left, width - panelWidth)) + 'px';
+      dialog.style.top = below >= y ? y + h + 8 + 'px' : 'auto';
+      dialog.style.bottom = below < y ? height - y + 8 + 'px' : 'auto';
+      dialog.style.maxHeight = Math.max(0, Math.max(y, below) - 8) + 'px';
+    }
+
+    function fitViewport() {
+      const view = window.visualViewport;
+      if (view) {
+        host.style.setProperty('left', view.offsetLeft + 'px', 'important');
+        host.style.setProperty('top', view.offsetTop + 'px', 'important');
+        host.style.setProperty('width', view.width + 'px', 'important');
+        host.style.setProperty('height', view.height + 'px', 'important');
+      }
+      place();
+    }
+    window.addEventListener('resize', fitViewport);
+    window.visualViewport?.addEventListener('resize', fitViewport);
+    window.visualViewport?.addEventListener('scroll', fitViewport);
+    fitViewport();
+
+    trigger.onpointerdown = e => {
+      if (!e.isTrusted || !e.isPrimary || e.button !== 0 || drag) return;
+      trigger.setPointerCapture(e.pointerId);
+      suppressClick = false;
+      const rect = trigger.getBoundingClientRect();
+      drag = {id:e.pointerId, x:e.clientX, y:e.clientY, dx:e.clientX - rect.left,
+              dy:e.clientY - rect.top, start:position};
+    };
+    trigger.onpointermove = e => {
+      if (!e.isTrusted || e.pointerId !== drag?.id) return;
+      if (!suppressClick && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5) return;
+      suppressClick = true;
+      trigger.classList.add('dragging');
+      const area = shell.getBoundingClientRect();
+      const fraction = (offset, travel) => Math.min(1, Math.max(0, offset / Math.max(1, travel)));
+      position = {
+        x:fraction(e.clientX - drag.dx - area.left, area.width - trigger.offsetWidth),
+        y:fraction(e.clientY - drag.dy - area.top, area.height - trigger.offsetHeight)
+      };
+      place();
+    };
+    function finish(e) {
+      if (!e.isTrusted || !drag || (e.type !== 'blur' && e.pointerId !== drag.id)) return;
+      if (e.type === 'pointerup') {
+        if (suppressClick) void GM.setValue('bubblePosition', position).catch(() => {});
+      } else {
+        position = drag.start;
+        place();
+      }
+      drag = undefined;
+      trigger.classList.remove('dragging');
+    }
+    trigger.onpointerup = trigger.onpointercancel = trigger.onlostpointercapture = finish;
+    window.addEventListener('blur', finish);
+    trigger.oncontextmenu = e => e.preventDefault();
+    trigger.onclick = e => {
+      // A captured pointer can still synthesize a click on release. Keep keyboard activation.
+      if (suppressClick && (e.detail || e.pointerType)) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      panel(dialog.hidden);
+    };
+    return place;
+  }
+  // END shared bubble
   root.innerHTML = `
     <style>
       * { box-sizing:border-box }
       [hidden] { display:none!important }
-      .shell { --ink:#192438;--surface:#fff;--faint:#f0f3f8;--border:#dfe4ec;--sub:#556178;--blue:#245bcc;--soft:#eaf1ff;
+      .shell { --edge:14px;--pill-width:48px;--pill-height:25px;--warn:#b34717;
+        --ink:#192438;--surface:#fff;--faint:#f0f3f8;--border:#dfe4ec;--sub:#556178;--blue:#245bcc;--soft:#eaf1ff;
         font:14px/1.35 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; text-align:left; color:var(--ink); letter-spacing:normal; color-scheme:light; }
       button,select,input { font:inherit; cursor:pointer; color:inherit; margin:0; accent-color:var(--blue) }
       button { appearance:none; border:0; background:transparent; padding:0; display:flex; align-items:center; justify-content:center }
       :focus-visible { outline:3px solid var(--blue);outline-offset:2px }
-      #trigger,aside { background:var(--surface);border:1px solid var(--border); box-shadow:0 6px 24px #101e371c,0 1px 5px #11244212 }
-      #trigger {margin-left:auto; min-width:64px; gap:7px; height:36px;border-radius:20px;padding:0 11px;color:var(--blue);font-weight:620;font-size:13px;}
-      #trigger:hover, .close:hover { background:var(--soft) }
+      #trigger {font-size:11px}
+      .close:hover { background:var(--soft) }
       .icon { width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round }
-      aside { width:min(312px,calc(100vw - 28px));position:absolute;right:0;top:44px;padding:16px;border-radius:18px; max-height:calc(100vh - 76px);overflow:auto }
+      aside { background:var(--surface);border:1px solid var(--border); box-shadow:0 6px 24px #101e371c,0 1px 5px #11244212;
+        width:min(312px,100%);padding:16px;border-radius:18px }
       header,.row,label { display:flex;align-items:center }
       header { gap:9px;font-size:16px;font-weight:650;letter-spacing:-.3px }
       .mark { color:var(--blue);display:grid;place-items:center; width:30px;height:30px;border-radius:9px;background:var(--soft) }
@@ -78,7 +203,7 @@
       label {gap:9px;min-height:33px;cursor:pointer}
       input {width:16px;height:16px}
       footer {margin-top:11px;border-top:1px solid var(--border);padding-top:12px;color:var(--sub);font-size:12px;line-height:1.5}
-      footer.warn {color:#b34717}
+      footer.warn {color:var(--warn)}
       .quota {margin-top:11px;background:var(--soft);border-radius:11px;padding:12px}
       .quota strong {font-size:14px}
       .quota p {font-size:13px;margin:5px 0 11px;color:var(--sub);line-height:1.4}
@@ -90,15 +215,12 @@
       #paused strong {font-size:13px}
       #paused button {width:auto;padding:5px;flex-shrink:0}
       @media(prefers-color-scheme:dark) {
-       .shell {--ink:#f2f5fc;--surface:#23262e;--faint:#171921;--border:#414653;--sub:#b3bed1;--blue:#8eb6ff;--soft:#293b5a;color-scheme:dark}
-       footer.warn {color:#ffc795}
+       .shell {--ink:#f2f5fc;--surface:#23262e;--faint:#171921;--border:#414653;--sub:#b3bed1;--blue:#8eb6ff;--soft:#293b5a;--warn:#ffc795;color-scheme:dark}
       }
+      ${bubbleStyles}
     </style>
     <div class="shell" lang="en" translate="no">
-      <button id="trigger" aria-label="Vltava Translate" aria-expanded="false" title="Vltava Translate">
-        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h12M8 2v3M5 8c1 3 3 5 6 7M12 5c-1 6-5 10-10 12M12 21l5-12 5 12M14 17h6"/></svg>
-        <span id="badge">CS</span>
-      </button>
+      ${bubbleButton}
       <aside role="dialog" aria-label="Translate Czech" hidden>
         <header><span class="mark"></span>Vltava Translate<button class="close" aria-label="Close"><svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18L18 6"/></svg></button></header>
         <div class="modes">
@@ -128,12 +250,13 @@
   $('#skip').checked = savedSkip;
   $('#cloud').checked = savedAzure;
   document.documentElement.append(host);
+  const placeBubble = bindBubble(savedPosition);
 
   function panel(open) {
     $('aside').hidden = !open;
     $('#trigger').setAttribute('aria-expanded', String(open));
+    if (open) placeBubble();
   }
-  $('#trigger').onclick = () => panel($('aside').hidden);
   $('.close').onclick = () => panel(false);
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && !$('aside').hidden) panel(false);
@@ -149,8 +272,7 @@
       b.setAttribute('aria-pressed',String(engine()===b.dataset.engine)));
     root.querySelectorAll('[data-target]').forEach(b =>
       b.setAttribute('aria-pressed', String(mode === b.dataset.target)));
-    $('#badge').textContent = error ? '!' : mode ? mode.toUpperCase() + (preserved ? ' !' : '') : 'CS';
-    $('#trigger').title = error || (preserved ? 'Check numbers and prices' : 'Vltava Translate');
+    updateBadge(error ? '!' : (mode || 'cs').toUpperCase(), !error && preserved);
     const footer = $('footer');
     footer.className = error || preserved ? 'warn' : '';
     const source = retryAt ? 'Translating on this Mac. Checks send a test word only.' :

@@ -73,6 +73,39 @@ def choose(page, path):
     picker.value.set_files(path)
 
 
+def test_mobile_bubble_drag_and_rotation(page):
+    install(page)
+    tap(page, "Close")
+    trigger = page.get_by_role("button", name="Vltava Translate")
+    pill = trigger.locator(".pill").bounding_box()
+    assert pill and pill["width"] == 54 and pill["height"] == 31
+    assert trigger.evaluate("b => getComputedStyle(b).touchAction") == "none"
+    box = trigger.bounding_box()
+    assert box["height"] >= 44
+    # Playwright's touchscreen supports taps only. Drive the same pointer handlers
+    # with a mouse on the touch viewport, then use a native tap at the new location.
+    page.mouse.move(box["x"] + 20, box["y"] + 22)
+    page.mouse.down()
+    page.mouse.move(2, 665, steps=6)
+    page.mouse.up()
+    expect(trigger).to_have_attribute("aria-expanded", "false")
+    assert page.evaluate("window.scrollY") == 0
+    assert page.evaluate("store.size") == 1
+    tap(page, "Vltava Translate")
+    panel = page.get_by_role("dialog")
+    for width, height in [(375, 667), (844, 390), (320, 568)]:
+        page.set_viewport_size({"width": width, "height": height})
+        box = trigger.bounding_box()
+        assert 0 < box["x"] < 20 and height - 70 < box["y"]
+        assert box["y"] + box["height"] < height
+        dialog = panel.bounding_box()
+        assert 0 < dialog["x"] < dialog["x"] + dialog["width"] < width
+        assert 0 < dialog["y"] < dialog["y"] + dialog["height"] < box["y"]
+    tap(page, "English")
+    expect(page.get_by_role("status")).to_contain_text("Vltava.bin")
+    assert trigger.bounding_box() == box
+
+
 @pytest.mark.parametrize(
     "width,height,scheme", [(320, 568, "light"), (844, 390, "dark")]
 )

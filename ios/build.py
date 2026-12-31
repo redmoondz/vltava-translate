@@ -61,8 +61,12 @@ def asset(name: str, url: str, digest: str) -> Path:
 
 def render(glue: str, pack: dict) -> str:
     desktop = (ROOT / "outputs/VltavaTranslate.user.js").read_text()
-    _, shared = desktop.split("  // BEGIN shared page translation\n")
-    shared, _ = shared.split("  // END shared page translation\n")
+
+    def shared(name: str) -> str:
+        _, section = desktop.split(f"  // BEGIN shared {name}\n")
+        code, _ = section.split(f"  // END shared {name}\n")
+        return code
+
     # Keep Emscripten's exports inside the engine, even without a dedicated worker.
     glue = glue.replace(
         "var global_object = this;",
@@ -79,7 +83,8 @@ def render(glue: str, pack: dict) -> str:
         .replace("/* PACK */", json.dumps(pack))
         .replace("/* ENGINE */", engine)
         .replace("/* GUARD */", (HERE / "guard.js").read_text())
-        .replace("/* PAGE */", shared)
+        .replace("  /* BUBBLE */", shared("bubble"))
+        .replace("  /* PAGE */", shared("page translation"))
     )
 
 

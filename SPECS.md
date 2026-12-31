@@ -98,3 +98,13 @@ and requires no helper. Keep desktop update compatibility and never log page tex
 | Invalid pack or storage failure | Reject corruption, allow session-only use |
 | Scroll and ticket prices | Translate nearby text and preserve numbers |
 | Release | Both archives independently installable |
+
+## 1.4.0 Movable translation button
+Both editions share the button and pointer handlers. The visible button measures 48 × 25 CSS pixels on Mac and 54 × 31 on iOS, with a 44-pixel-high touch target on iOS. The language code and warning keep the same footprint.
+
+| Case | Expected |
+| --- | --- |
+| Click, tap or keyboard activation | Toggle the panel. Motion under 5 CSS pixels counts as a click. |
+| Drag with the panel open or closed | Keep the current panel state. Move without translating or scrolling the page. |
+| Release or cancel | Save the relative position in Userscripts on release. On cancellation restore the previous position. |
+| Navigation, resizing and rotation | Respect safe areas. Keep the button and panel in view and let longer panels scroll. |

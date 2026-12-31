@@ -14,6 +14,7 @@ Only load scripts from sources you trust. Safari grants site access to Userscrip
 
 ## Use and privacy
 
+- Hold the **CS**, **RU** or **EN** button and drag it to move it. Lift your finger to save the position across sites. Tap to open or close the panel. The button stays within reach when you rotate the device.
 - The button appears on HTTPS pages marked as Czech and on .cz sites. **Always translate Czech** uses the last language on pages marked as Czech. **Never on this site** overrides automatic translation for that hostname. You can still translate manually.
 - Text stays on the device. Page text, URLs and keys are never sent to a translation service. The Mac app, Python helper and Azure are unnecessary. Loading a website still requires a network connection unless the site itself is available offline.
 - Vltava processes visible and nearby text as you scroll. It skips common form fields and editable blocks. It preserves recognized Brno iD ticket details and keeps the original when a translation fails the number or price check. Always check important details in the original.
@@ -29,7 +30,7 @@ Use the script and pack from the same ZIP. The script checks the pack size and S
 
 ## Build and verification
 
-From the repository root, run `python3 ios/build.py` with Python 3.13. The builder downloads pinned assets into `work/ios-assets/`, verifies SHA-256 and builds `work/Vltava-iOS.zip`. Rebuilding with a complete cache works offline. The script includes the page translation section shared with `outputs/VltavaTranslate.user.js`. Only the iOS build uses the mobile UI, local WebAssembly engine and JavaScript number guard.
+From the repository root, run `python3 ios/build.py` with Python 3.13. The builder downloads pinned assets into `work/ios-assets/`, verifies SHA-256 and builds `work/Vltava-iOS.zip`. Rebuilding with a complete cache works offline. The script shares the draggable button and page translation code with `outputs/VltavaTranslate.user.js`. Only the iOS build uses the mobile panel, local WebAssembly engine and JavaScript number guard.
 
 Use `uv sync --frozen`, `uv run playwright install webkit` and `uv run pytest tests/test_ios.py` after building. WebKit tests emulate touch and Userscripts storage. They exercise the real models in a worker and with the fallback, pack validation, storage failure, original restoration, price checks, ticket phrases and scrolling. On a physical device also verify the Files chooser, saved pack after relaunch, a fresh translation on a loaded page in airplane mode, rotation, dark mode and restoring a tab via Back.
 

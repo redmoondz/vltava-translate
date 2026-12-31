@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name          Vltava Translate for iOS
 // @namespace     local.czechpages.ios
-// @version       1.3.1
+// @version       1.4.0
 // @description   Read Czech sites offline in Russian or English on iPhone and iPad.
 // @match         https://*/*
 // @noframes
@@ -26,24 +26,22 @@
     try { return await GM.getValue(key, fallback); }
     catch { return fallback; }
   }
-  const [target, auto, skip, installed] = await Promise.all([
+  const [target, auto, skip, installed, savedPosition] = await Promise.all([
     preference('target','ru'), preference('auto',false), preference(siteKey,false),
-    preference(prefix+'ready',false)
+    preference(prefix+'ready',false), preference('bubblePosition',null)
   ]);
   let preferred = target === 'en' ? 'en' : 'ru';
   let ready = installed, sessionPack, saving = false, managing = false;
   let mode = '', error = '', note = '', busy = false;
   let epoch = 0, processed = 0, preserved = 0, timer, activeRequest;
 
-  const host = document.createElement('div');
-  host.id = 'czech-pages-host';
-  host.style.cssText = 'all:initial!important;display:block!important;position:fixed!important;top:calc(10px + env(safe-area-inset-top))!important;right:calc(10px + env(safe-area-inset-right))!important;z-index:2147483647!important;direction:ltr!important;';
-  const root = host.attachShadow({mode:'open'});
+  /* BUBBLE */
   root.innerHTML = `
     <style>
       * {box-sizing:border-box}
       [hidden] {display:none!important}
-      .shell {--paper:white;--ink:#17243a;--sub:#516079;--blue:#1655bc;--tint:#edf3ff;--line:#dce4ef;--warn:#a43b09;
+      .shell {--edge:10px;--pill-width:54px;--pill-height:31px;--surface:var(--paper);--border:var(--line);--soft:var(--tint);
+        --paper:white;--ink:#17243a;--sub:#516079;--blue:#1655bc;--tint:#edf3ff;--line:#dce4ef;--warn:#a43b09;
         color-scheme:light;font:15px/1.35 -apple-system,system-ui,sans-serif;color:var(--ink);text-align:left}
       @media(prefers-color-scheme:dark) {
         .shell {color-scheme:dark;--paper:#20252f;--ink:#eef3ff;--sub:#bbc6dc;--blue:#97beff;--tint:#2a3953;--line:#424d5f;--warn:#ffbe90}
@@ -51,12 +49,10 @@
       button,label {min-height:44px;display:flex;align-items:center;gap:8px;cursor:pointer;touch-action:manipulation}
       button {font:inherit;font-weight:600;justify-content:center;appearance:none;border:0;border-radius:12px;
         margin:0;padding:0 6px;background:none;color:var(--blue)}
-      #trigger,aside {background:var(--paper);box-shadow:0 4px 20px #0f24412b;border:1px solid var(--line)}
-      #trigger {padding:0 13px;border-radius:24px}
+      #trigger {font-size:12px}
       svg {width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
-      aside {position:absolute;right:0;top:52px;padding:8px 14px 14px;border-radius:20px;
-        width:min(340px,calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right)));
-        max-height:calc(100dvh - 74px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:auto;overscroll-behavior:contain}
+      aside {background:var(--paper);box-shadow:0 4px 20px #0f24412b;border:1px solid var(--line);
+        padding:8px 14px 14px;border-radius:20px;width:min(340px,100%)}
       header {display:flex;align-items:center;justify-content:space-between;font-size:17px;font-weight:650}
       #close {width:44px;margin-right:-8px;color:var(--sub)}
       .modes {display:grid;grid-template-columns:repeat(3,1fr);gap:3px;background:var(--tint);padding:3px;border-radius:14px;margin:6px 0}
@@ -69,12 +65,10 @@
       #pack.manage {background:none;color:var(--sub);margin-top:4px}
       #pack.remove {color:var(--warn)}
       #pack:disabled {opacity:.6}
+      ${bubbleStyles}
     </style>
     <div class="shell" lang="en" translate="no">
-      <button id="trigger" aria-label="Vltava Translate" aria-expanded="false">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h12M8 2v3M5 8c1 3 3 5 6 7M12 5c-1 6-5 10-10 12M12 21l5-12 5 12M14 17h6"/></svg>
-        <span id="badge">CS</span>
-      </button>
+      ${bubbleButton}
       <aside role="dialog" aria-label="Translate Czech" hidden>
         <header>Vltava Translate<button id="close" aria-label="Close">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18L18 6"/></svg>
@@ -92,6 +86,7 @@
   $('#auto').checked = auto;
   $('#skip').checked = skip;
   document.documentElement.append(host);
+  const placeBubble = bindBubble(savedPosition);
 
   function panel(open) {
     if (managing) {
@@ -100,8 +95,8 @@
     }
     $('aside').hidden = !open;
     $('#trigger').setAttribute('aria-expanded',String(open));
+    if (open) placeBubble();
   }
-  $('#trigger').onclick = () => panel($('aside').hidden);
   $('#close').onclick = () => panel(false);
   document.addEventListener('pointerdown', e => { if (e.target !== host) panel(false); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') panel(false); });
@@ -111,7 +106,7 @@
       b.disabled = saving;
     });
     $('#auto').disabled = $('#skip').disabled = $('#pack').disabled = saving;
-    $('#badge').textContent = error ? '!' : busy ? '…' : (mode || 'cs').toUpperCase() + (preserved ? ' !' : '');
+    updateBadge(error ? '!' : busy ? '…' : (mode || 'cs').toUpperCase(), !error && !busy && preserved);
     $('#pack').className = managing ? 'remove' : ready ? 'manage' : '';
     $('#pack').textContent = managing ? 'Remove offline pack' : ready ? 'Manage offline pack' : 'Load offline pack';
     $('footer').className = error || preserved ? 'warn' : '';
