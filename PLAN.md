@@ -50,3 +50,7 @@ both archives with checksums and disclose physical-device coverage.
 
 ## 1.4.0
 Share the smaller draggable button between editions. Verify click and drag separation, saved position, viewport bounds, rotation and panel placement in WebKit. Review both themes, run all four gates, rebuild both archives and check offline translation, signatures and checksums before local merge and tagging. Keep publication separate.
+
+## 1.4.1
+Test release note formatting, update handoff and backup retention. Implement visible install activity, automatic launch and helper confirmation. Recheck the existing drag gesture in WebKit. Build and verify the Mac patch locally without changing the installed app or publishing.
+Show byte progress and restart status. Exercise safe cleanup after interruption.

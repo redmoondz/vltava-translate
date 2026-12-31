@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name          Vltava Translate
 // @namespace     local.czechpages
-// @version       1.4.0
+// @version       1.4.1
 // @description   Read Czech sites in Russian or English with a private Mac helper.
 // @match         https://*/*
 // @match         http://*/*

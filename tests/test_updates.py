@@ -31,11 +31,31 @@ def test_updater(tmp_path: Path):
     main = tmp_path / "main.swift"
     main.write_text(
         """
-import Foundation
+import AppKit
+assert(downloadPercent(25, 100) == 25)
+assert(downloadPercent(200, 100) == 100)
+assert(downloadPercent(1, -1) == nil)
+assert(downloadPercent(0, 0) == nil)
+let notes = updateNotes("# Changes\\n- **Drag** the `button`\\n## Mac")
+assert(notes.string == "Changes\\n• Drag the button\\nMac")
+assert((notes.attribute(.font, at: 0, effectiveRange: nil) as! NSFont).pointSize > 13)
+assert(updateNotes("").length == 0)
+assert(UpdateHandoff.arguments(parent: 123, stageName: "bad") == nil)
+let stageName = ".vltava-" + UUID().uuidString
+let args = UpdateHandoff.arguments(parent: 123, stageName: stageName)!
+assert(args == ["--updated", "123", stageName])
+assert(UpdateHandoff.arguments(parent: 0, stageName: stageName) == nil)
+assert(UpdateHandoff.arguments(parent: 123, stageName: ".vltava-../bad") == nil)
 assert(releaseCaption(["VltavaVersion": "2.0.0", "VltavaReleaseDate": "2026-12-30"])
     == "Version 2.0.0 · Released 2026-12-30")
 assert(releaseCaption(["VltavaVersion": "2.0.0"]) == "Version 2.0.0")
 assert(releaseCaption([:]) == nil)
+let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+let folder = root.appendingPathComponent(stageName)
+let backup = folder.appendingPathComponent("Vltava Translate.app")
+try FileManager.default.createDirectory(at: backup, withIntermediateDirectories: true)
+assert(UpdateHandoff(arguments: args, parent: 123) != nil)
+assert(UpdateHandoff(arguments: args, parent: 124) == nil)
 let digest = "DIGEST"
 func release(_ v: String, _ beta: Bool = false, _ hash: String? = "sha256:" + digest,
              _ host: String = "github.com") -> Release {
@@ -57,6 +77,18 @@ assert(release("0.2.0", false, "sha256:" + digest, "github.com.example").downloa
 let suite = UUID().uuidString
 let defaults = UserDefaults(suiteName: suite)!
 defer { defaults.removePersistentDomain(forName: suite) }
+let partial = folder.appendingPathComponent("update.zip")
+try Data().write(to: partial)
+let unrelated = folder.appendingPathComponent("keep.txt")
+try Data().write(to: unrelated)
+defaults.set(stageName, forKey: "pendingUpdateFolder")
+UpdateHandoff.cleanPending(directory: root, defaults: defaults, ready: false)
+assert(FileManager.default.fileExists(atPath: backup.path))
+UpdateHandoff.cleanPending(directory: root, defaults: defaults, ready: true)
+assert(!FileManager.default.fileExists(atPath: partial.path))
+assert(!FileManager.default.fileExists(atPath: backup.path))
+assert(FileManager.default.fileExists(atPath: unrelated.path))
+assert(defaults.string(forKey: "pendingUpdateFolder") == nil)
 let policy = UpdatePolicy(defaults: defaults)
 let now = Date()
 assert(policy.due(now))
@@ -96,3 +128,54 @@ assert((try? stable.unpack(zip, into: staging)) == nil)
         check=True,
     )
     subprocess.run([exe], cwd=tmp_path, check=True)
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="Requires macOS")
+def test_download_progress(tmp_path: Path):
+    import threading
+    import time
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    class Payload(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Length", str(65536 * 50))
+            self.end_headers()
+            for _ in range(50):
+                self.wfile.write(bytes(65536))
+                time.sleep(0.035)
+
+    with HTTPServer(("127.0.0.1", 0), Payload) as server:
+        main = tmp_path / "main.swift"
+        main.write_text(
+            """
+import AppKit
+let app = NSApplication.shared
+Task { @MainActor in
+    let label = NSTextField(labelWithString: "")
+    let bar = NSProgressIndicator()
+    let controller = UpdateController()
+    var samples = Set<Int>()
+    let monitor = Task { @MainActor in
+        while !Task.isCancelled {
+            if bar.doubleValue > 0 && bar.doubleValue < 100 { samples.insert(Int(bar.doubleValue)) }
+            try? await Task.sleep(nanoseconds: 100_000_000)
+        }
+    }
+    do {
+        try await controller.download(URL(string:"http://127.0.0.1:PORT/")!,
+            to: URL(fileURLWithPath:"download.zip"), bar:bar, label:label)
+        exit(2) // Insecure transport must not reach installation.
+    } catch {
+        monitor.cancel()
+        exit(samples.count > 3 && label.stringValue.contains("%") ? 0 : 1)
+    }
+}
+app.run()
+""".replace("PORT", str(server.server_port))
+        )
+        exe = tmp_path / "progress"
+        subprocess.run(["swiftc", "macos/Updates.swift", main, "-o", exe], check=True)
+        threading.Thread(target=server.handle_request, daemon=True).start()
+        subprocess.run([exe], cwd=tmp_path, timeout=15, check=True)
+        assert not (tmp_path / "download.zip").exists()

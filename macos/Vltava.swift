@@ -308,6 +308,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let updates = UpdateController()
     var item: NSStatusItem!
     var window: NSWindow?
+    private var confirmation: AnyCancellable?
     private var scriptWarning: AnyCancellable?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -346,7 +347,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         control.syncScript()
-        if !args.contains("--updated") && login.launch() { presentSetup() }
+        if settings.string(forKey: "pendingUpdateFolder") != nil {
+            let directory = Bundle.main.bundleURL.deletingLastPathComponent()
+            confirmation = control.$ready.first(where: { $0 }).sink { ready in
+                DispatchQueue.global(qos: .utility).async {
+                    UpdateHandoff.cleanPending(directory: directory, defaults: settings, ready: ready)
+                }
+            }
+        }
+        if args.contains("--updated") {
+            presentSetup()
+        } else if login.launch() { presentSetup() }
         updates.start()
     }
 
@@ -388,7 +399,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 struct Vltava {
     @MainActor
     static func main() {
-        UpdateController.finishIfNeeded()
+        let handoff = UpdateHandoff(arguments: Array(CommandLine.arguments.dropFirst()),
+            parent: getppid())
+        handoff?.waitForExit()
         let app = NSApplication.shared
         let delegate = AppDelegate()
         app.setActivationPolicy(.accessory)

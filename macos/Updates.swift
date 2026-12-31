@@ -8,6 +8,77 @@ func releaseCaption(_ info: [String: Any]) -> String? {
     return "\(label) · Released \(date)"
 }
 
+func updateNotes(_ body: String) -> NSAttributedString {
+    let output = NSMutableAttributedString()
+    for raw in body.prefix(12000).components(separatedBy: .newlines) {
+        var line = raw.trimmingCharacters(in: .whitespaces)
+        let hashes = line.prefix(while: { $0 == "#" }).count
+        let heading = (1...6).contains(hashes) && line.dropFirst(hashes).first == " "
+        if heading { line.removeFirst(hashes + 1) }
+        if ["- ", "* ", "+ "].contains(String(line.prefix(2))) {
+            line = "• " + line.dropFirst(2)
+        }
+        let parsed = try? AttributedString(markdown: line,
+            options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))
+        let text = parsed.map { String($0.characters) } ?? line
+        let font = heading ? NSFont.boldSystemFont(ofSize: 15) : NSFont.systemFont(ofSize: 13)
+        output.append(NSAttributedString(string: (output.length == 0 ? "" : "\n") + text,
+            attributes: [.font: font, .foregroundColor: NSColor.labelColor]))
+    }
+    return output
+}
+
+func downloadPercent(_ received: Int64, _ total: Int64) -> Int? {
+    guard total > 0 else { return nil }
+    return Int(min(100, max(0, Double(received) * 100 / Double(total))))
+}
+
+struct UpdateHandoff {
+    private let pid: Int32
+
+    private static func valid(_ name: String) -> Bool {
+        name.hasPrefix(".vltava-") && UUID(uuidString: String(name.dropFirst(8))) != nil
+    }
+
+    static func arguments(parent: Int32, stageName: String) -> [String]? {
+        guard parent > 1, valid(stageName) else { return nil }
+        return ["--updated", String(parent), stageName]
+    }
+
+    init?(arguments: [String], parent: Int32) {
+        guard arguments.count == 3, let pid = Int32(arguments[1]),
+              parent == pid || parent == 1,
+              Self.arguments(parent: pid, stageName: arguments[2]) == arguments else { return nil }
+        self.pid = pid
+    }
+
+    func waitForExit() {
+        for _ in 0..<150 {
+            if kill(pid, 0) != 0 { return }
+            Thread.sleep(forTimeInterval: 0.1)
+        }
+    }
+
+    static func cleanPending(directory: URL, defaults: UserDefaults, ready: Bool) {
+        guard ready, let name = defaults.string(forKey: "pendingUpdateFolder"), valid(name) else { return }
+        let stage = directory.appendingPathComponent(name)
+        let fm = FileManager.default
+        if fm.fileExists(atPath: stage.path) {
+            guard (try? stage.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == false else { return }
+            for item in ["update.zip", "Vltava Translate.app"] {
+                let file = stage.appendingPathComponent(item)
+                if fm.fileExists(atPath: file.path) {
+                    do { try fm.removeItem(at: file) } catch { return }
+                }
+            }
+            _ = rmdir(stage.path)
+        }
+        if defaults.string(forKey: "pendingUpdateFolder") == name {
+            defaults.removeObject(forKey: "pendingUpdateFolder")
+        }
+    }
+}
+
 struct UpdatePolicy {
     let defaults: UserDefaults
 
@@ -197,7 +268,19 @@ final class UpdateController: NSObject {
     private func offer(_ release: Release) async {
         let alert = NSAlert()
         alert.messageText = "Vltava Translate \(release.tag_name) is available"
-        alert.informativeText = String((release.body ?? "").prefix(900))
+        let notes = updateNotes(release.body ?? "")
+        if notes.length > 0 {
+            let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 360, height: 210))
+            scroll.hasVerticalScroller = true
+            let text = NSTextView(frame: scroll.contentView.bounds)
+            text.isEditable = false
+            text.autoresizingMask = [.width]
+            text.isVerticallyResizable = true
+            text.textContainerInset = NSSize(width: 6, height: 6)
+            text.textStorage?.setAttributedString(notes)
+            scroll.documentView = text
+            alert.accessoryView = scroll
+        }
         for button in ["Install and Restart", "Later", "Skip This Version"] {
             alert.addButton(withTitle: button)
         }
@@ -211,59 +294,103 @@ final class UpdateController: NSObject {
         }
     }
 
+    func download(_ url: URL, to zip: URL, bar: NSProgressIndicator, label: NSTextField) async throws {
+        var monitor: Task<Void, Never>?
+        defer { monitor?.cancel() }
+        try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
+            let task = session.downloadTask(with: url) { file, response, error in
+                do {
+                    if let error { throw error }
+                    guard let file, (response as? HTTPURLResponse)?.statusCode == 200,
+                          response?.url?.scheme == "https" else { throw UpdateError.invalid }
+                    try FileManager.default.moveItem(at: file, to: zip)
+                    done.resume()
+                } catch { done.resume(throwing: error) }
+            }
+            monitor = Task { @MainActor in
+                while !Task.isCancelled {
+                    let received = task.countOfBytesReceived
+                    let total = task.countOfBytesExpectedToReceive
+                    let size = ByteCountFormatter.string(fromByteCount: received, countStyle: .file)
+                    if let percent = downloadPercent(received, total) {
+                        bar.isIndeterminate = false
+                        bar.doubleValue = Double(percent)
+                        label.stringValue = "\(percent)%  ·  \(size) of " +
+                            ByteCountFormatter.string(fromByteCount: total, countStyle: .file)
+                    } else { label.stringValue = size + " downloaded" }
+                    try? await Task.sleep(nanoseconds: 100_000_000)
+                }
+            }
+            task.resume()
+        }
+    }
+
     private func install(_ release: Release) async throws {
         guard let asset = release.download else { throw UpdateError.invalid }
-        let (zip, response) = try await session.download(from: asset.url)
+        guard policy.defaults.string(forKey: "pendingUpdateFolder") == nil else {
+            message("The previous update has not finished. Open Setup and restart the helper before trying again.")
+            return
+        }
+        let progress = NSAlert()
+        progress.messageText = "Downloading Vltava Translate " + release.tag_name
+        progress.informativeText = "The app will restart automatically. Keep it open until the update finishes."
+        let bar = NSProgressIndicator(frame: NSRect(x: 0, y: 0, width: 300, height: 16))
+        bar.isIndeterminate = true
+        bar.startAnimation(nil)
+        let label = NSTextField(labelWithString: "Connecting…")
+        let view = NSView(frame: NSRect(x: 0, y: 0, width: 300, height: 44))
+        label.frame = NSRect(x: 0, y: 22, width: 300, height: 20)
+        view.addSubview(label)
+        view.addSubview(bar)
+        progress.accessoryView = view
+        progress.addButton(withTitle: "Installing…").isEnabled = false
+        progress.layout()
+        progress.window.center()
+        progress.window.makeKeyAndOrderFront(nil)
+        defer { progress.window.orderOut(nil) }
         let fm = FileManager.default
-        defer { try? fm.removeItem(at: zip) }
-        guard (response as? HTTPURLResponse)?.statusCode == 200, response.url?.scheme == "https"
-        else { throw UpdateError.invalid }
         let current = Bundle.main.bundleURL
         let stage = current.deletingLastPathComponent().appendingPathComponent(".vltava-\(UUID())")
+        let zip = stage.appendingPathComponent("update.zip")
         try fm.createDirectory(at: stage, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        policy.defaults.set(stage.lastPathComponent, forKey: "pendingUpdateFolder")
         let next: URL
         do {
+            try await download(asset.url, to: zip, bar: bar, label: label)
+            bar.isIndeterminate = false
+            bar.doubleValue = 100
+            progress.messageText = "Verifying and installing " + release.tag_name
+            label.stringValue = "100%  ·  Download complete"
+            progress.layout()
             next = try await Task.detached { try release.unpack(zip, into: stage) }.value
+            try fm.removeItem(at: zip)
             guard current.lastPathComponent == next.lastPathComponent else { throw UpdateError.invalid }
         } catch {
             try? fm.removeItem(at: stage)
+            policy.defaults.removeObject(forKey: "pendingUpdateFolder")
             throw error
         }
-        // Start the previous executable from the backup. It can restore itself if open fails.
-        try replaceAndLaunch(current, next) {
-            let launcher = Process()
-            launcher.executableURL = next.appendingPathComponent("Contents/MacOS/Vltava")
-            launcher.arguments = ["--finish-update", String(getpid())]
-            try launcher.run()
+        progress.messageText = "Restarting Vltava Translate…"
+        label.stringValue = "Update verified. Restarting…"
+        progress.layout()
+        try? await Task.sleep(nanoseconds: 600_000_000)
+        // Start the verified binary directly. It waits for the old helper to stop.
+        guard let args = UpdateHandoff.arguments(parent: getpid(), stageName: stage.lastPathComponent)
+        else { throw UpdateError.invalid }
+        do {
+            try replaceAndLaunch(current, next) {
+                let launcher = Process()
+                launcher.executableURL = current.appendingPathComponent("Contents/MacOS/Vltava")
+                launcher.arguments = args
+                try launcher.run()
+            }
+        } catch {
+            // Delete only the candidate after rollback, never an unrecovered original.
+            if Bundle(url: next)?.infoDictionary?["VltavaVersion"] as? String == String(release.tag_name.dropFirst()) {
+                UpdateHandoff.cleanPending(directory: current.deletingLastPathComponent(), defaults: policy.defaults, ready: true)
+            }
+            throw error
         }
         NSApp.terminate(nil)
-    }
-
-    nonisolated static func finishIfNeeded() {
-        let args = CommandLine.arguments
-        guard args.dropFirst().first == "--finish-update" else { return }
-        let backup = Bundle.main.bundleURL
-        let stage = backup.deletingLastPathComponent()
-        let current = stage.deletingLastPathComponent().appendingPathComponent("Vltava Translate.app")
-        // No paths are accepted from arguments. Only a staged backup can perform recovery.
-        guard args.count == 3, let parent = Int32(args[2]), parent > 1,
-              parent == getppid() || getppid() == 1,
-              backup.lastPathComponent == current.lastPathComponent,
-              stage.lastPathComponent.hasPrefix(".vltava-"),
-              UUID(uuidString: String(stage.lastPathComponent.dropFirst(8))) != nil,
-              Bundle(url: current)?.bundleIdentifier == "com.redmoondz.vltava-translate"
-        else { exit(1) }
-        while kill(parent, 0) == 0 { Thread.sleep(forTimeInterval: 0.2) }
-        do {
-            try runTool("/usr/bin/open", ["-n", current.path, "--args", "--updated"])
-        } catch {
-            do {
-                try exchange(current, backup)
-                try runTool("/usr/bin/open", ["-n", current.path])
-            } catch { exit(1) }
-        }
-        try? FileManager.default.removeItem(at: backup)
-        _ = rmdir(stage.path)
-        exit(0)
     }
 }

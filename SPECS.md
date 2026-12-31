@@ -108,3 +108,17 @@ Both editions share the button and pointer handlers. The visible button measures
 | Drag with the panel open or closed | Keep the current panel state. Move without translating or scrolling the page. |
 | Release or cancel | Save the relative position in Userscripts on release. On cancellation restore the previous position. |
 | Navigation, resizing and rotation | Respect safe areas. Keep the button and panel in view and let longer panels scroll. |
+
+## 1.4.1 macOS update feedback
+Keep the shared bubble gesture from 1.4.0. Use a distinct script version for Safari. Display GitHub release notes as native formatted text. Keep the existing download and signature checks. Show installation activity and start the verified new executable, waiting for the old process to release its helper. Show Setup for both legacy and new update launches. Only remove the backup after helper readiness.
+
+| Case | Expected |
+| --- | --- |
+| Heading, bullet and inline Markdown | Styled heading and clean list text |
+| Download or launch fails | Show failure and keep or restore the original app |
+| Successful update | New executable starts automatically and shows version and helper status |
+| Busy or failed helper | Show recovery controls and retain the backup |
+| Normal launch | Existing login behavior remains unchanged |
+| Download | Show received bytes and percentage when total size is known |
+| Verification and restart | Label each phase and remove the ZIP before exiting |
+| Interrupted update | Clean recorded staging files on the next healthy launch without scanning user folders |
