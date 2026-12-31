@@ -57,3 +57,6 @@ Show byte progress and restart status. Exercise safe cleanup after interruption.
 
 ## 1.4.2
 Test the perimeter constraint during movement and docking on release on all four sides. Apply it in the shared script, migrate legacy positions on read, verify both WebKit layouts, build both archives and check the Mac package before local merge.
+
+## 1.5.0
+Deliver Mac delta updates with automatic full fallback. Test packaging, actual Swift selection, reconstruction and failure paths before implementation. Integrate build and progress UI, verify three real source versions, offline launch, cleanup and rollback. Run all four gates, WebKit and release acceptance. Merge locally without publication.

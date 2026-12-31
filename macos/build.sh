@@ -6,7 +6,7 @@ test "$(uname -m)" = arm64
 mkdir -p work/licenses
 stage=$(mktemp -d "$PWD/work/beta.XXXXXX")
 app="$stage/Vltava Translate.app"
-zip="$stage/Vltava-Translate-1.4.2-arm64.zip"
+zip="$stage/Vltava-Translate-1.5.0-arm64.zip"
 fetch() {
     local url="$1" path="$2" digest="$3"
     if ! test -f "$path"; then
@@ -22,11 +22,12 @@ fetch https://raw.githubusercontent.com/google/sentencepiece/v0.2.3/LICENSE work
 tar -xf work/python.tar.zst -C "$stage" python/licenses python/install/bin/python3.13 python/install/lib/python3.13
 uv run --frozen python macos/package.py "$app"
 mkdir -p "$app/Contents/MacOS" "$stage/Vltava.iconset"
-swiftc -swift-version 5 -target arm64-apple-macos14.0 -O macos/Vltava.swift macos/Keychain.swift macos/Login.swift macos/Updates.swift macos/ScriptRefresh.swift -o "$app/Contents/MacOS/Vltava"
+swiftc -swift-version 5 -target arm64-apple-macos14.0 -O macos/Vltava.swift macos/Keychain.swift macos/Login.swift macos/Updates.swift macos/Delta.swift macos/ScriptRefresh.swift -o "$app/Contents/MacOS/Vltava"
 swift macos/Icon.swift "$stage/Vltava.iconset"
 iconutil -c icns "$stage/Vltava.iconset" -o "$app/Contents/Resources/Vltava.icns"
 find "$app/Contents/Resources/Runtime" -type f \( -name '*.dylib' -o -name '*.so' -o -name python3.13 \) -exec codesign --force --sign - --timestamp=none '{}' \;
 codesign --force --sign - --timestamp=none "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
 ditto -c -k --norsrc --keepParent "$app" "$zip"
-shasum -a 256 "$zip"
+uv run --frozen python macos/delta.py "$zip" work
+echo "$zip"

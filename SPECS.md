@@ -133,3 +133,17 @@ Use shared pointer handling for Mac and iOS. Measure the button center against t
 | Release after drag | Snap to the closest eligible edge and retain the coordinate along it |
 | Legacy free position | Dock on load without writing preferences |
 | Tap, cancel, rotation | Preserve activation, restore on cancellation and keep the saved edge on rotation |
+
+## 1.5.0 macOS delta updates
+The build reads up to three prior stable release archives from work/release-X.Y.Z, validates their checksums and generates direct arm64 patches, a target manifest and SHA256SUMS alongside the full ZIP. No chained updates. iOS stays on 1.4.2.
+Each patch embeds a versioned target inventory, source and destination versions, file SHA-256 values and permission bits. Only changed or new file contents travel. Reconstruct in private staging using regular files only, omit removed paths and verify each file, identity, version and strict code signature before replacement. Trust the same exact GitHub release URLs and asset digests as full updates.
+Show transfer type, byte progress, application, verification and restart. Try the full archive once on any delta preparation error. Leave the existing app intact on double failure. Use the existing atomic swap, launch rollback and readiness-based cleanup.
+
+| Case | Expected |
+| --- | --- |
+| Valid direct patch | One transfer, unchanged resources reused, obsolete files gone |
+| Missing patch or unsupported source | Only full ZIP |
+| Download error, bad digest, invalid path, wrong base, missing file or invalid signature | Clean stage and retry full once |
+| Full ZIP fails | No replacement, no temporary payload |
+| Interrupted or successful launch | Retain backup until helper readiness, clean patch workspace |
+| Prior releases | Rebuild 1.5.0 from 1.4.0, 1.4.1 and 1.4.2 and compare to full package |

@@ -124,7 +124,16 @@ assert((try? stable.unpack(zip, into: staging)) == nil)
     )
     exe = tmp_path / "updates"
     subprocess.run(
-        ["swiftc", "-swift-version", "5", "macos/Updates.swift", main, "-o", exe],
+        [
+            "swiftc",
+            "-swift-version",
+            "5",
+            "macos/Updates.swift",
+            "macos/Delta.swift",
+            main,
+            "-o",
+            exe,
+        ],
         check=True,
     )
     subprocess.run([exe], cwd=tmp_path, check=True)
@@ -175,7 +184,10 @@ app.run()
 """.replace("PORT", str(server.server_port))
         )
         exe = tmp_path / "progress"
-        subprocess.run(["swiftc", "macos/Updates.swift", main, "-o", exe], check=True)
+        subprocess.run(
+            ["swiftc", "macos/Updates.swift", "macos/Delta.swift", main, "-o", exe],
+            check=True,
+        )
         threading.Thread(target=server.handle_request, daemon=True).start()
         subprocess.run([exe], cwd=tmp_path, timeout=15, check=True)
         assert not (tmp_path / "download.zip").exists()

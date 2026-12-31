@@ -65,7 +65,7 @@ struct UpdateHandoff {
         let fm = FileManager.default
         if fm.fileExists(atPath: stage.path) {
             guard (try? stage.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == false else { return }
-            for item in ["update.zip", "Vltava Translate.app"] {
+            for item in ["update.zip", "manifest.json", "Vltava Translate.app"] {
                 let file = stage.appendingPathComponent(item)
                 if fm.fileExists(atPath: file.path) {
                     do { try fm.removeItem(at: file) } catch { return }
@@ -100,13 +100,13 @@ struct UpdatePolicy {
     func show(_ release: Release) -> Bool { defaults.string(forKey: "skippedUpdate") != release.tag_name }
 }
 
-private enum UpdateError: Error { case invalid }
+enum UpdateError: Error { case invalid }
 
-private func runTool(_ path: String, _ arguments: [String]) throws {
+func runTool(_ path: String, _ arguments: [String], output: FileHandle = .nullDevice) throws {
     let task = Process()
     task.executableURL = URL(fileURLWithPath: path)
     task.arguments = arguments
-    task.standardOutput = FileHandle.nullDevice
+    task.standardOutput = output
     task.standardError = FileHandle.nullDevice
     try task.run()
     task.waitUntilExit()
@@ -123,10 +123,10 @@ struct Release: Decodable {
     let prerelease: Bool
     let body: String?
     let assets: [Asset]
-    private var version: String { String(tag_name.dropFirst()) }
+    var version: String { String(tag_name.dropFirst()) }
 
     // Only canonical stable and numbered beta tags are supported.
-    private static func components(_ value: String) -> [Int]? {
+    static func components(_ value: String) -> [Int]? {
         let parts = value.components(separatedBy: "-beta.")
         let numbers = parts[0].components(separatedBy: ".")
         func number(_ s: String) -> Int? {
@@ -153,9 +153,13 @@ struct Release: Decodable {
         return result
     }
 
-    var download: (url: URL, hash: String)? {
+    var download: Download? {
+        asset(named: "Vltava-Translate-\(version)-arm64.zip")
+    }
+
+    func asset(named name: String) -> Download? {
         let base = "https://github.com/redmoondz/vltava-translate/releases/download"
-        let path = "\(base)/\(tag_name)/Vltava-Translate-\(version)-arm64.zip"
+        let path = "\(base)/\(tag_name)/\(name)"
         guard let asset = assets.first(where: { $0.browser_download_url == path }),
               let digest = asset.digest, digest.hasPrefix("sha256:"), digest.count == 71,
               digest.dropFirst(7).allSatisfy({ $0.isHexDigit }),
@@ -164,25 +168,27 @@ struct Release: Decodable {
     }
 
     func unpack(_ zip: URL, into stage: URL) throws -> URL {
-        let data = try Data(contentsOf: zip, options: .mappedIfSafe)
-        let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-        guard hash == download?.hash else { throw UpdateError.invalid }
+        guard try Self.checksum(zip) == download?.hash else { throw UpdateError.invalid }
         try runTool("/usr/bin/ditto", ["-x", "-k", zip.path, stage.path])
         let app = stage.appendingPathComponent("Vltava Translate.app")
+        try verify(app)
+        return app
+    }
+
+    func verify(_ app: URL) throws {
         let info = app.appendingPathComponent("Contents/Info.plist")
         let plist = try PropertyListSerialization.propertyList(from: Data(contentsOf: info), format: nil)
         guard let fields = plist as? [String: Any],
               fields["CFBundleIdentifier"] as? String == "com.redmoondz.vltava-translate",
               fields["CFBundleExecutable"] as? String == "Vltava",
               fields["VltavaVersion"] as? String == version,
-              let files = FileManager.default.enumerator(atPath: stage.path) else { throw UpdateError.invalid }
+              let files = FileManager.default.enumerator(atPath: app.path) else { throw UpdateError.invalid }
         for case let file as String in files {
-            if try stage.appendingPathComponent(file).resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink == true {
+            if try app.appendingPathComponent(file).resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink == true {
                 throw UpdateError.invalid
             }
         }
         try runTool("/usr/bin/codesign", ["--verify", "--deep", "--strict", app.path])
-        return app
     }
 }
 
@@ -326,7 +332,6 @@ final class UpdateController: NSObject {
     }
 
     private func install(_ release: Release) async throws {
-        guard let asset = release.download else { throw UpdateError.invalid }
         guard policy.defaults.string(forKey: "pendingUpdateFolder") == nil else {
             message("The previous update has not finished. Open Setup and restart the helper before trying again.")
             return
@@ -351,25 +356,28 @@ final class UpdateController: NSObject {
         let fm = FileManager.default
         let current = Bundle.main.bundleURL
         let stage = current.deletingLastPathComponent().appendingPathComponent(".vltava-\(UUID())")
-        let zip = stage.appendingPathComponent("update.zip")
         try fm.createDirectory(at: stage, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         policy.defaults.set(stage.lastPathComponent, forKey: "pendingUpdateFolder")
         let next: URL
         do {
-            try await download(asset.url, to: zip, bar: bar, label: label)
-            bar.isIndeterminate = false
-            bar.doubleValue = 100
-            progress.messageText = "Verifying and installing " + release.tag_name
-            label.stringValue = "100%  ·  Download complete"
-            progress.layout()
-            next = try await Task.detached { try release.unpack(zip, into: stage) }.value
-            try fm.removeItem(at: zip)
+            next = try await release.prepare(current: current, stage: stage, status: { phase in
+                progress.messageText = phase
+                label.stringValue = phase.hasPrefix("Downloading") ? "Connecting…" : "100%  ·  Download complete"
+                bar.doubleValue = 0
+                bar.isIndeterminate = true
+                bar.startAnimation(nil)
+                progress.layout()
+            }) { url, zip in
+                try await self.download(url, to: zip, bar: bar, label: label)
+            }
             guard current.lastPathComponent == next.lastPathComponent else { throw UpdateError.invalid }
         } catch {
             try? fm.removeItem(at: stage)
             policy.defaults.removeObject(forKey: "pendingUpdateFolder")
             throw error
         }
+        bar.isIndeterminate = false
+        bar.doubleValue = 100
         progress.messageText = "Restarting Vltava Translate…"
         label.stringValue = "Update verified. Restarting…"
         progress.layout()
