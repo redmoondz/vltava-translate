@@ -54,3 +54,6 @@ Share the smaller draggable button between editions. Verify click and drag separ
 ## 1.4.1
 Test release note formatting, update handoff and backup retention. Implement visible install activity, automatic launch and helper confirmation. Recheck the existing drag gesture in WebKit. Build and verify the Mac patch locally without changing the installed app or publishing.
 Show byte progress and restart status. Exercise safe cleanup after interruption.
+
+## 1.4.2
+Test the perimeter constraint during movement and docking on release on all four sides. Apply it in the shared script, migrate legacy positions on read, verify both WebKit layouts, build both archives and check the Mac package before local merge.

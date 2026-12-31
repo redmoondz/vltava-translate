@@ -3,7 +3,7 @@
 ## First run
 
 1. Install the free [Userscripts extension](https://apps.apple.com/app/userscripts/id1463298887) and open it once. In Safari → Settings → Extensions, enable Userscripts for the sites you want to translate.
-2. [Download the Apple silicon ZIP](https://github.com/redmoondz/vltava-translate/releases/download/v1.4.1/Vltava-Translate-1.4.1-arm64.zip), unzip it, move **Vltava Translate** to Applications and open it.
+2. [Download the Apple silicon ZIP](https://github.com/redmoondz/vltava-translate/releases/download/v1.4.2/Vltava-Translate-1.4.2-arm64.zip), unzip it, move **Vltava Translate** to Applications and open it.
 3. Click **Install for Safari**. If you already use a custom Userscripts folder, choose **Choose folder…** instead. Open the Userscripts toolbar menu once, wait for it to load, then reload a [Czech page](https://pid.cz/jizdne-a-tarif/).
 4. Click **CS** on the page and select Russian or English. Click **Original** to switch back. Closing the setup window keeps the app in the menu bar.
 
@@ -29,7 +29,7 @@ After updating, reload the Czech Brno ticket purchase page. Known fare and ticke
 
 ## Reading
 
-- Drag the **CS**, **RU** or **EN** button to move it. Release to save its position across sites. A click opens or closes the panel. The panel opens above the button when there is more room there.
+- Drag the **CS**, **RU** or **EN** button to move it. Drag within the outer 15% of the screen. Release to snap to the nearest edge and save its position across sites. A click opens or closes the panel. The panel opens above the button when there is more room there.
 - **Always translate Czech** applies to future pages tagged as Czech. Russian is the initial choice. Selecting another language saves that target. Pages on a .cz host with other or missing language tags get a manual button only.
 - **Never on this site** blocks automatic translation for this hostname. Manual use still works.
 - **On this Mac** is the default and clears the global cloud preference. The model exits after 20 seconds without work. A small helper remains until you close it.

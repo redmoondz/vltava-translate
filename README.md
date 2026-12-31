@@ -2,18 +2,20 @@
 
 Translate Czech websites into Russian or English in Safari. The menu bar app includes both offline models. It needs no terminal, package manager or additional Python installation.
 
+**New in 1.4.2** — Drag the button along the outer 15% of the screen. Release it to snap to the nearest edge.
+
 **New in 1.4.1 on Mac** — Updates show download progress, verification and restart status. Setup opens after installation so you can check the version and helper status. Reload existing Safari tabs to use the refreshed script.
 
 **New in 1.4.0** — Drag the smaller translation button with a mouse or finger to move it out of the way. A click or tap opens the panel. Userscripts remembers the position across sites on that device.
 
 ## Safari on iPhone and iPad
 
-The [iOS edition](ios/README.md) runs offline in Userscripts with a separate language pack. It translates Czech into English and into Russian via English. Install the two files from [Vltava-iOS.zip](https://github.com/redmoondz/vltava-translate/releases/download/v1.4.0/Vltava-iOS.zip) using the linked guide. To build the ZIP from source, run `python3 ios/build.py` and look in `work/`. This edition does not use the Mac helper or Azure.
+The [iOS edition](ios/README.md) runs offline in Userscripts with a separate language pack. It translates Czech into English and into Russian via English. Install the two files from [Vltava-iOS.zip](https://github.com/redmoondz/vltava-translate/releases/download/v1.4.2/Vltava-iOS.zip) using the linked guide. To build the ZIP from source, run `python3 ios/build.py` and look in `work/`. This edition does not use the Mac helper or Azure.
 
 ## Install the Mac app
 
 1. Install the free [Userscripts extension](https://apps.apple.com/app/userscripts/id1463298887) and open it once. In Safari → Settings → Extensions, enable Userscripts for the sites you want to translate.
-2. [Download the Apple silicon ZIP](https://github.com/redmoondz/vltava-translate/releases/download/v1.4.1/Vltava-Translate-1.4.1-arm64.zip), unzip it, move **Vltava Translate** to Applications and open it.
+2. [Download the Apple silicon ZIP](https://github.com/redmoondz/vltava-translate/releases/download/v1.4.2/Vltava-Translate-1.4.2-arm64.zip), unzip it, move **Vltava Translate** to Applications and open it.
 3. Click **Install for Safari**. If you already use a custom Userscripts folder, choose **Choose folder…** instead. Open the Userscripts toolbar menu once, wait for it to load, then reload a [Czech page](https://pid.cz/jizdne-a-tarif/).
 4. Click **CS** on the page and select Russian or English. Click **Original** to switch back. Closing the setup window keeps the app in the menu bar.
 

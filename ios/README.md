@@ -14,7 +14,7 @@ Only load scripts from sources you trust. Safari grants site access to Userscrip
 
 ## Use and privacy
 
-- Hold the **CS**, **RU** or **EN** button and drag it to move it. Lift your finger to save the position across sites. Tap to open or close the panel. The button stays within reach when you rotate the device.
+- Hold the **CS**, **RU** or **EN** button and drag it to move it. Move within the outer 15% of the screen. Lift your finger to snap to the nearest edge and save the position across sites. Tap to open or close the panel. The button stays within reach when you rotate the device.
 - The button appears on HTTPS pages marked as Czech and on .cz sites. **Always translate Czech** uses the last language on pages marked as Czech. **Never on this site** overrides automatic translation for that hostname. You can still translate manually.
 - Text stays on the device. Page text, URLs and keys are never sent to a translation service. The Mac app, Python helper and Azure are unnecessary. Loading a website still requires a network connection unless the site itself is available offline.
 - Vltava processes visible and nearby text as you scroll. It skips common form fields and editable blocks. It preserves recognized Brno iD ticket details and keeps the original when a translation fails the number or price check. Always check important details in the original.

@@ -86,6 +86,12 @@ def test_mobile_bubble_drag_and_rotation(page):
     # with a mouse on the touch viewport, then use a native tap at the new location.
     page.mouse.move(box["x"] + 20, box["y"] + 22)
     page.mouse.down()
+    page.mouse.move(98, 330, steps=6)
+    assert trigger.bounding_box()["x"] + 27 == pytest.approx(375 * 0.15, abs=1)
+    page.mouse.up()
+    assert trigger.bounding_box()["x"] == 10
+    page.mouse.move(30, 330)
+    page.mouse.down()
     page.mouse.move(2, 665, steps=6)
     page.mouse.up()
     expect(trigger).to_have_attribute("aria-expanded", "false")

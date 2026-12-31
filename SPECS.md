@@ -122,3 +122,14 @@ Keep the shared bubble gesture from 1.4.0. Use a distinct script version for Saf
 | Download | Show received bytes and percentage when total size is known |
 | Verification and restart | Label each phase and remove the ZIP before exiting |
 | Interrupted update | Clean recorded staging files on the next healthy launch without scanning user folders |
+
+## 1.4.2 Edge docking
+Use shared pointer handling for Mac and iOS. Measure the button center against the safe viewport. Respect existing margins, touch targets and panel bounds. Store the docked relative position.
+
+| Case | Expected |
+| --- | --- |
+| Pointer enters central rectangle | Keep the center within the outer 15% of width or height |
+| Pointer moves inside the band | Track the pointer until release |
+| Release after drag | Snap to the closest eligible edge and retain the coordinate along it |
+| Legacy free position | Dock on load without writing preferences |
+| Tap, cancel, rotation | Preserve activation, restore on cancellation and keep the saved edge on rotation |

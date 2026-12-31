@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name          Vltava Translate for iOS
 // @namespace     local.czechpages.ios
-// @version       1.4.0
+// @version       1.4.2
 // @description   Read Czech sites offline in Russian or English on iPhone and iPad.
 // @match         https://*/*
 // @noframes

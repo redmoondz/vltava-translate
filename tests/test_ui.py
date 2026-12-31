@@ -99,7 +99,7 @@ def test_drag_bubble_and_restore_position(page):
     before = trigger.bounding_box()
     assert before["width"] == 48 and before["height"] == 25
     moved = drag_bubble(page, 180, 400)
-    assert moved["x"] == pytest.approx(156, abs=1)
+    assert moved["x"] == 14
     assert moved["y"] == pytest.approx(387.5, abs=1)
     expect(trigger).to_have_attribute("aria-expanded", "false")
     assert page.evaluate("requests.length") == 0
@@ -112,6 +112,53 @@ def test_drag_bubble_and_restore_position(page):
     button(page, "English").click()
     expect(trigger).to_have_text("EN")
     assert trigger.bounding_box() == pytest.approx(moved, abs=1)
+
+
+@pytest.mark.parametrize(
+    "start,inside,axis,limit,dock",
+    [
+        ((100, 360), (320, 360), "x", 168, 14),
+        ((1180, 360), (960, 360), "x", 1064, 1218),
+        ((640, 70), (640, 180), "y", 95.5, 14),
+        ((640, 650), (640, 540), "y", 599.5, 681),
+    ],
+)
+def test_perimeter_drag(page, start, inside, axis, limit, dock):
+    install(page)
+    trigger = button(page, "Vltava Translate")
+    trigger.hover()
+    page.mouse.down()
+    page.mouse.move(*start, steps=5)
+    offset = 24 if axis == "x" else 12.5
+    assert trigger.bounding_box()[axis] + offset == pytest.approx(
+        start[axis == "y"], abs=1
+    )
+    page.mouse.move(*inside, steps=5)
+    assert trigger.bounding_box()[axis] == pytest.approx(limit, abs=1)
+    page.mouse.move(*start)
+    page.mouse.up()
+    assert trigger.bounding_box()[axis] == dock
+    expect(trigger).to_have_attribute("aria-expanded", "false")
+
+
+def test_drag_switches_edges_only_inside_their_band(page):
+    install(page)
+    trigger = button(page, "Vltava Translate")
+    trigger.hover()
+    page.mouse.down()
+    for x, y in [(1200, 360), (1190, 70), (640, 70), (170, 130)]:
+        page.mouse.move(x, y, steps=4)
+        box = trigger.bounding_box()
+        assert box["x"] + 24 == pytest.approx(x, abs=1)
+        assert box["y"] + 12.5 == pytest.approx(y, abs=1)
+    page.mouse.up()
+    assert trigger.bounding_box()["x"] == 14
+
+
+def test_legacy_position_docks(page):
+    page.evaluate("localStorage.setItem('bubblePosition', JSON.stringify({x:.9,y:.5}))")
+    install(page)
+    assert button(page, "Vltava Translate").bounding_box()["x"] == 1218
 
 
 def test_drag_open_panel_to_edges_and_resize(page):

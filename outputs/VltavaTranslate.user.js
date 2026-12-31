@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name          Vltava Translate
 // @namespace     local.czechpages
-// @version       1.4.1
+// @version       1.4.2
 // @description   Read Czech sites in Russian or English with a private Mac helper.
 // @match         https://*/*
 // @match         http://*/*
@@ -94,6 +94,25 @@
     let position = valid(saved?.x) && valid(saved?.y) ? saved : {x:1, y:0};
     let drag, suppressClick = false;
 
+    // Project the center onto the perimeter band, then dock on release.
+    function constrain(dock) {
+      const margin = parseFloat(getComputedStyle(shell).getPropertyValue('--edge'));
+      function axis(value, size, button) {
+        const travel = Math.max(0, size - button);
+        const distance = Math.min(value, 1 - value) * travel;
+        const limit = Math.max(0, Math.floor((size + 2 * margin) * 0.15 - margin - button / 2));
+        const inset = dock || !travel ? 0 : Math.min(distance, limit) / travel;
+        return {distance, excess:distance - limit, value:value < 0.5 ? inset : 1 - inset};
+      }
+      const x = axis(position.x, shell.clientWidth, trigger.offsetWidth);
+      const y = axis(position.y, shell.clientHeight, trigger.offsetHeight);
+      const inX = x.excess < 0.001, inY = y.excess < 0.001;
+      if (!dock && (inX || inY)) return;
+      // At a corner choose the closest edge, otherwise stay in the active band.
+      const horizontal = inX && inY ? x.distance <= y.distance : x.excess <= y.excess;
+      position = horizontal ? {...position, x:x.value} : {...position, y:y.value};
+    }
+
     function place() {
       const width = shell.clientWidth, height = shell.clientHeight;
       const w = trigger.offsetWidth, h = trigger.offsetHeight;
@@ -119,6 +138,7 @@
         host.style.setProperty('width', view.width + 'px', 'important');
         host.style.setProperty('height', view.height + 'px', 'important');
       }
+      constrain(!drag);
       place();
     }
     window.addEventListener('resize', fitViewport);
@@ -145,12 +165,17 @@
         x:fraction(e.clientX - drag.dx - area.left, area.width - trigger.offsetWidth),
         y:fraction(e.clientY - drag.dy - area.top, area.height - trigger.offsetHeight)
       };
+      constrain(false);
       place();
     };
     function finish(e) {
       if (!e.isTrusted || !drag || (e.type !== 'blur' && e.pointerId !== drag.id)) return;
       if (e.type === 'pointerup') {
-        if (suppressClick) void GM.setValue('bubblePosition', position).catch(() => {});
+        if (suppressClick) {
+          constrain(true);
+          place();
+          void GM.setValue('bubblePosition', position).catch(() => {});
+        }
       } else {
         position = drag.start;
         place();
