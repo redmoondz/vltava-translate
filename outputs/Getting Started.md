@@ -3,7 +3,7 @@
 ## First run
 
 1. Install the free [Userscripts extension](https://apps.apple.com/app/userscripts/id1463298887) and open it once. In Safari → Settings → Extensions, enable Userscripts for the sites you want to translate.
-2. [Download the Apple silicon ZIP](https://github.com/redmoondz/vltava-translate/releases/download/v1.4.2/Vltava-Translate-1.4.2-arm64.zip), unzip it, move **Vltava Translate** to Applications and open it.
+2. [Download the Apple silicon ZIP](https://github.com/redmoondz/vltava-translate/releases/download/v1.5.0/Vltava-Translate-1.5.0-arm64.zip), unzip it, move **Vltava Translate** to Applications and open it.
 3. Click **Install for Safari**. If you already use a custom Userscripts folder, choose **Choose folder…** instead. Open the Userscripts toolbar menu once, wait for it to load, then reload a [Czech page](https://pid.cz/jizdne-a-tarif/).
 4. Click **CS** on the page and select Russian or English. Click **Original** to switch back. Closing the setup window keeps the app in the menu bar.
 
@@ -20,6 +20,8 @@ If a warning appears in the menu bar, open Vltava Translate. When a saved folder
 Starting with 1.0.0, the first launch asks whether to open Vltava when you sign in. Change **Open at Login** in the menu bar at any time. Login starts the helper without opening Setup.
 
 The app checks GitHub Releases daily. Turn off automatic checks in the menu bar to avoid background update requests. You can also choose **Check for Updates…** there. Checks send no page content or API keys. Local translation works offline.
+
+From 1.5.0 onward the Mac app downloads a smaller delta when available. If it cannot apply or verify the changes, it downloads the full archive automatically. You may see the progress bar start over. For manual installation always use the full Apple silicon ZIP.
 
 Only stable versions are offered by default. Select **Include beta versions** in the app window to also receive prereleases. Install to download and restart, ask for a reminder in 24 hours, or skip that release. The app refreshes its unchanged Safari script in the saved folder. If you have edited the script, back it up and move it aside before reinstalling.
 

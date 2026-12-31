@@ -2,6 +2,8 @@
 
 Translate Czech websites into Russian or English in Safari. The menu bar app includes both offline models. It needs no terminal, package manager or additional Python installation.
 
+**New in 1.5.0 on Mac** — Future updates can reuse installed files and download only changes. Versions through 1.4.2 still fetch the full ZIP to install 1.5.0. The Safari script and iOS edition remain at 1.4.2.
+
 **New in 1.4.2** — Drag the button along the outer 15% of the screen. Release it to snap to the nearest edge.
 
 **New in 1.4.1 on Mac** — Updates show download progress, verification and restart status. Setup opens after installation so you can check the version and helper status. Reload existing Safari tabs to use the refreshed script.
@@ -15,7 +17,7 @@ The [iOS edition](ios/README.md) runs offline in Userscripts with a separate lan
 ## Install the Mac app
 
 1. Install the free [Userscripts extension](https://apps.apple.com/app/userscripts/id1463298887) and open it once. In Safari → Settings → Extensions, enable Userscripts for the sites you want to translate.
-2. [Download the Apple silicon ZIP](https://github.com/redmoondz/vltava-translate/releases/download/v1.4.2/Vltava-Translate-1.4.2-arm64.zip), unzip it, move **Vltava Translate** to Applications and open it.
+2. [Download the Apple silicon ZIP](https://github.com/redmoondz/vltava-translate/releases/download/v1.5.0/Vltava-Translate-1.5.0-arm64.zip), unzip it, move **Vltava Translate** to Applications and open it.
 3. Click **Install for Safari**. If you already use a custom Userscripts folder, choose **Choose folder…** instead. Open the Userscripts toolbar menu once, wait for it to load, then reload a [Czech page](https://pid.cz/jizdne-a-tarif/).
 4. Click **CS** on the page and select Russian or English. Click **Original** to switch back. Closing the setup window keeps the app in the menu bar.
 
@@ -60,3 +62,16 @@ Quit any running Vltava helper first or set VLTAVA_TEST_PORT to a free loopback 
 ## Desktop updates from 1.0.0
 
 See [Login and updates](outputs/Getting%20Started.md#login-and-updates) for the first-run choice and beta opt-in. For release builds, keep the full VltavaVersion in macos/package.py consistent with the ZIP name and GitHub tag. Publish Vltava-Translate-VERSION-arm64.zip under vVERSION and mark beta releases as prereleases. The updater relies on the repository and GitHub's SHA-256 asset digest. Ad hoc signing checks bundle integrity but does not authenticate the publisher independently of GitHub.
+
+
+## Mac delta release workflow
+
+Keep the full Mac ZIP and SHA256SUMS for each stable version in work/release-X.Y.Z. The Mac build checks the three newest available earlier releases by numeric version. It writes the following files beside the new ZIP in the build directory.
+
+- manifest.json lists the target files, SHA-256 digests and modes.
+- Vltava-Delta-FROM-TO.zip embeds that inventory with a source version and contains only changed or new file contents keyed by digest.
+- SHA256SUMS covers the full ZIP, the manifest and each patch.
+
+Run `VLTAVA_ZIP=/absolute/path/to/zip VLTAVA_TEST_PORT=47831 uv run pytest tests/release.py tests/delta_release.py` for the 1.5.0 release matrix. Archive the resulting distribution files in work/release-1.5.0 and attach them together to the release. A build without local history produces a full ZIP, manifest and checksums only.
+
+The client selects one exact source-to-target patch. It validates the GitHub asset digest, constructs a separate bundle from the inventory, checks each file and verifies the app identity, version and signature. Removed files are omitted. Missing or unusable patches trigger one full download before replacement. If neither candidate verifies, the current installation stays in place. The normal launch and backup cleanup rules apply to both paths.
