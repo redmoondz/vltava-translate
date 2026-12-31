@@ -289,6 +289,22 @@ def test_azure_is_opt_in(page):
     install(page)
     open_panel(page)
     expect(button(page, "Azure")).to_have_attribute("aria-pressed", "true")
+    cloud = page.get_by_label("Use Azure across sites")
+    button(page, "On this Mac").click()
+    expect(button(page, "On this Mac")).to_have_attribute("aria-pressed", "true")
+    assert page.evaluate("localStorage.cloud") == "true"
+    button(page, "Azure").click()
+    expect(cloud).to_be_checked()
+    button(page, "On this Mac").click()
+    page.reload()
+    install(page)
+    open_panel(page)
+    expect(button(page, "Azure")).to_have_attribute("aria-pressed", "true")
+    expect(cloud).to_be_checked()
+    cloud.uncheck()
+    button(page, "On this Mac").click()
+    button(page, "Azure").click()
+    expect(cloud).not_to_be_checked()
     button(page, "On this Mac").click()
     page.reload()
     install(page)
@@ -530,13 +546,16 @@ def test_daily_probe_does_not_expand_one_page_consent(page):
     assert page.evaluate("localStorage.cloud") == "false"
 
 
-def test_choose_permanent_local_ends_pause(page):
+def test_explicit_opt_out_ends_pause(page):
     page.evaluate(
         "Object.assign(localStorage,{auto:true,cloud:true,azureRetryAt:Date.now()+360000})"
     )
     install(page)
     open_panel(page)
     button(page, "On this Mac").click()
+    assert page.evaluate("localStorage.cloud") == "true"
+    assert page.evaluate("Number(localStorage.azureRetryAt)>Date.now()")
+    page.get_by_label("Use Azure across sites").uncheck()
     expect(button(page, "Check now")).not_to_be_visible(timeout=1200)
     assert page.evaluate("localStorage.cloud") == "false"
     assert not page.evaluate("Number(localStorage.azureRetryAt||0)")

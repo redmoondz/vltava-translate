@@ -9,7 +9,7 @@ struct Probe {
         let patch = URL(fileURLWithPath: args[3])
         let stage = current.deletingLastPathComponent().appendingPathComponent("stage")
         let fm = FileManager.default
-        let version = args[7] == "real" ? "1.6.0" : "1.5.0"
+        let version = args[7] == "real" ? "1.6.1" : "1.5.0"
         let base = "https://github.com/redmoondz/vltava-translate/releases/download/v" + version + "/"
         let cases = args[7] == "faults" ? ["ok", "absent", "network", "digest", "missing", "both"] :
             [args[7] == "real" ? "ok" : "reject"]

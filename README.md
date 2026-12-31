@@ -2,6 +2,8 @@
 
 Translate Czech websites in Safari with local models or Azure Translator. The menu bar app includes both offline models. It needs no terminal, package manager or additional Python installation.
 
+**Fixed in 1.6.1** — Switching to **On this Mac** affects only the current page. Your **Use Azure across sites** preference stays checked until you uncheck it.
+
 **New in 1.6.0 on Mac** — Select Azure to search the [Translator language catalog](https://learn.microsoft.com/en-us/azure/ai-services/translator/text-translation/reference/v3/languages) by English name, native name or language code. Supported languages from macOS System Settings → General → Language & Region appear first. Flags are visual hints. Userscripts remembers the target across sites and restores your Azure choice when you switch back. Choose **Original** for Czech.
 
 **Offline limitation** — **On this Mac** supports only English (EN) and Russian (RU), the two bundled models. This also applies while Azure is paused. Other targets require Azure, an API key and a network connection. The iOS edition remains at 1.4.2.
@@ -21,7 +23,7 @@ The [iOS edition](ios/README.md) runs offline in Userscripts with a separate lan
 ## Install the Mac app
 
 1. Install the free [Userscripts extension](https://apps.apple.com/app/userscripts/id1463298887) and open it once. In Safari → Settings → Extensions, enable Userscripts for the sites you want to translate.
-2. [Download the Apple silicon ZIP](https://github.com/redmoondz/vltava-translate/releases/download/v1.6.0/Vltava-Translate-1.6.0-arm64.zip), unzip it, move **Vltava Translate** to Applications and open it.
+2. [Download the Apple silicon ZIP](https://github.com/redmoondz/vltava-translate/releases/download/v1.6.1/Vltava-Translate-1.6.1-arm64.zip), unzip it, move **Vltava Translate** to Applications and open it.
 3. Click **Install for Safari**. If you already use a custom Userscripts folder, choose **Choose folder…** instead. Open the Userscripts toolbar menu once, wait for it to load, then reload a [Czech page](https://pid.cz/jizdne-a-tarif/).
 4. Click **CS** on the page, choose an engine and open the language menu next to **Original**. Click **Original** to switch back. Closing the setup window keeps the app in the menu bar.
 
@@ -76,6 +78,6 @@ Keep the full Mac ZIP and SHA256SUMS for each stable version in work/release-X.Y
 - Vltava-Delta-FROM-TO.zip embeds that inventory with a source version and contains only changed or new file contents keyed by digest.
 - SHA256SUMS covers the full ZIP, the manifest and each patch.
 
-Run `VLTAVA_ZIP=/absolute/path/to/zip VLTAVA_TEST_PORT=47831 uv run pytest tests/release.py tests/delta_release.py` for the 1.6.0 release matrix. Archive the resulting distribution files in work/release-1.6.0 and attach them together to the release. A build without local history produces a full ZIP, manifest and checksums only.
+Run `VLTAVA_ZIP=/absolute/path/to/zip VLTAVA_TEST_PORT=47831 uv run pytest tests/release.py tests/delta_release.py` for the 1.6.1 release matrix. Archive the resulting distribution files in work/release-1.6.1 and attach them together to the release. A build without local history produces a full ZIP, manifest and checksums only.
 
 The client selects one exact source-to-target patch. It validates the GitHub asset digest, constructs a separate bundle from the inventory, checks each file and verifies the app identity, version and signature. Removed files are omitted. Missing or unusable patches trigger one full download before replacement. If neither candidate verifies, the current installation stays in place. The normal launch and backup cleanup rules apply to both paths.

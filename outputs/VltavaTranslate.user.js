@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name          Vltava Translate
 // @namespace     local.czechpages
-// @version       1.6.0
+// @version       1.6.1
 // @description   Translate Czech sites on device or with Azure with a private Mac helper.
 // @match         https://*/*
 // @match         http://*/*
@@ -428,7 +428,7 @@
   });
 
   function show() {
-    $('#remember').hidden = engine() !== 'azure';
+    $('#remember').hidden = engine() !== 'azure' && !$('#cloud').checked;
     $('#offer').hidden = !offer;
     $('#paused').hidden = !retryAt;
     $('#check').disabled = checking;
@@ -813,18 +813,10 @@
     b.onclick = e => {
       if (!e.isTrusted) return;
       provider=b.dataset.engine;
-      followsCloud = false;
+      followsCloud = provider === 'azure' && $('#cloud').checked;
       if (provider === 'azure' && retryAt) {
         void checkQuota(true, epoch);
         return;
-      }
-      if (provider === 'local') {
-        $('#cloud').checked=false;
-        void GM.setValue('cloud', false);
-        if (retryAt) {
-          retryAt = 0;
-          void GM.setValue('azureRetryAt', 0);
-        }
       }
       void switchLanguage();
     };
@@ -833,6 +825,12 @@
     if (!e.isTrusted) return;
     followsCloud = $('#cloud').checked;
     void GM.setValue('cloud', followsCloud);
+    if (!followsCloud && retryAt) {
+      provider = 'local';
+      retryAt = 0;
+      void GM.setValue('azureRetryAt', 0);
+      void switchLanguage();
+    } else show();
   };
   await loadLanguages();
   start(savedAuto && isCzech && !savedSkip ? preferred : '');

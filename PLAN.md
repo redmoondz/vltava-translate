@@ -63,3 +63,6 @@ Deliver Mac delta updates with automatic full fallback. Test packaging, actual S
 
 ## 1.6.0
 Test catalog validation, macOS ordering, search, flags, persistence, offline isolation and recovery. Implement the helper and Mac picker. Check both WebKit viewports and themes, document offline limitations in README and release notes, run quality gates, build and verify the full ZIP and three deltas. Merge locally.
+
+## 1.6.1
+Preserve the global Azure preference through page-level engine switches. Test explicit opt-out, reload and quota pause, then verify both installation paths.
