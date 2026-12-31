@@ -3,9 +3,9 @@
 ## First run
 
 1. Install the free [Userscripts extension](https://apps.apple.com/app/userscripts/id1463298887) and open it once. In Safari → Settings → Extensions, enable Userscripts for the sites you want to translate.
-2. [Download the Apple silicon ZIP](https://github.com/redmoondz/vltava-translate/releases/download/v1.5.0/Vltava-Translate-1.5.0-arm64.zip), unzip it, move **Vltava Translate** to Applications and open it.
+2. [Download the Apple silicon ZIP](https://github.com/redmoondz/vltava-translate/releases/download/v1.6.0/Vltava-Translate-1.6.0-arm64.zip), unzip it, move **Vltava Translate** to Applications and open it.
 3. Click **Install for Safari**. If you already use a custom Userscripts folder, choose **Choose folder…** instead. Open the Userscripts toolbar menu once, wait for it to load, then reload a [Czech page](https://pid.cz/jizdne-a-tarif/).
-4. Click **CS** on the page and select Russian or English. Click **Original** to switch back. Closing the setup window keeps the app in the menu bar.
+4. Click **CS** on the page, choose an engine and open the language menu next to **Original**. Click **Original** to switch back. Closing the setup window keeps the app in the menu bar.
 
 This release requires Apple silicon and macOS 14 or newer. It is locally signed without Apple notarization. If macOS blocks launch, check the download source and follow [Apple's instructions](https://support.apple.com/en-us/102445) only if you trust the build.
 
@@ -31,10 +31,10 @@ After updating, reload the Czech Brno ticket purchase page. Known fare and ticke
 
 ## Reading
 
-- Drag the **CS**, **RU** or **EN** button to move it. Drag within the outer 15% of the screen. Release to snap to the nearest edge and save its position across sites. A click opens or closes the panel. The panel opens above the button when there is more room there.
-- **Always translate Czech** applies to future pages tagged as Czech. Russian is the initial choice. Selecting another language saves that target. Pages on a .cz host with other or missing language tags get a manual button only.
+- Drag the language button to move it. Drag within the outer 15% of the screen. Release to snap to the nearest edge and save its position across sites. A click opens or closes the panel. The panel opens above the button when there is more room there.
+- **Always translate Czech** applies to future pages tagged as Czech. The first supported macOS language is selected initially. Your selection is saved across sites. The language menu supports English names, native names and codes. Pages on a .cz host with other or missing language tags get a manual button only.
 - **Never on this site** blocks automatic translation for this hostname. Manual use still works.
-- **On this Mac** is the default and clears the global cloud preference. The model exits after 20 seconds without work. A small helper remains until you close it.
+- **On this Mac** supports only English and Russian offline. It is the default and clears the global cloud preference. The model exits after 20 seconds without work. A small helper remains until you close it.
 - **Azure** selects online translation for the current page. Changing the engine on a translated page immediately retranslates the visible text. **Use Azure across sites** also selects Azure on future pages. Leave this unchecked to keep cloud use local to your current page.
 - A **!** can indicate an error or text left in the original language because a number or currency check failed. Open the panel for details. Confirm prices, dates, eligibility, identification and legal requirements in the original.
 - The script translates ordinary text nodes near the viewport. It skips editable fields, hidden elements, code and frames. It does not translate screenshots, PDFs, canvas content, closed shadow roots, or text nodes over 4,000 characters. Text split by markup can lose context. Some sites may reset their own text.

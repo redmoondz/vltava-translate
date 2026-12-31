@@ -9,7 +9,8 @@ struct Probe {
         let patch = URL(fileURLWithPath: args[3])
         let stage = current.deletingLastPathComponent().appendingPathComponent("stage")
         let fm = FileManager.default
-        let base = "https://github.com/redmoondz/vltava-translate/releases/download/v1.5.0/"
+        let version = args[7] == "real" ? "1.6.0" : "1.5.0"
+        let base = "https://github.com/redmoondz/vltava-translate/releases/download/v" + version + "/"
         let cases = args[7] == "faults" ? ["ok", "absent", "network", "digest", "missing", "both"] :
             [args[7] == "real" ? "ok" : "reject"]
         for mode in cases {
@@ -21,7 +22,7 @@ struct Probe {
             if mode != "absent" {
                 assets.append(.init(browser_download_url: base + patch.lastPathComponent, digest: "sha256:" + args[6]))
             }
-            let release = Release(tag_name: "v1.5.0", draft: false, prerelease: false, body: nil, assets: assets)
+            let release = Release(tag_name: "v" + version, draft: false, prerelease: false, body: nil, assets: assets)
             var calls = [String]()
             var phases = [String]()
             do {

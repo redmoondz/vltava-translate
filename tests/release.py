@@ -20,10 +20,10 @@ def test_mac_archive(tmp_path):
     assert list(stage.iterdir()) == [app]
     contents = app / "Contents"
     info = plistlib.loads((contents / "Info.plist").read_bytes())
-    assert info["CFBundleShortVersionString"] == info["VltavaVersion"] == "1.5.0"
-    assert info["CFBundleVersion"] == "1500" and info["LSUIElement"]
+    assert info["CFBundleShortVersionString"] == info["VltavaVersion"] == "1.6.0"
+    assert info["CFBundleVersion"] == "1600" and info["LSUIElement"]
     assert info["VltavaReleaseDate"] == "2026-12-31"
-    assert archive.name == "Vltava-Translate-1.5.0-arm64.zip"
+    assert archive.name == "Vltava-Translate-1.6.0-arm64.zip"
     assert os.access(contents / "MacOS" / info["CFBundleExecutable"], os.X_OK)
     resources = contents / "Resources"
     for name in (
@@ -42,6 +42,9 @@ def test_mac_archive(tmp_path):
         if path.is_file() and path.suffix != ".bin":
             assert str(Path.home()).encode() not in path.read_bytes()
     runtime = resources / "Runtime"
+    catalog = runtime / "lib/python3.13/site-packages/languages.json"
+    assert catalog.read_bytes() == Path("languages.json").read_bytes()
+    env["VLTAVA_LANGUAGES"] = "en-US,ru-RU"
     models = runtime / "lib/python3.13/site-packages/models"
     assert {m.name for m in models.iterdir()} == {"ru", "en"}
     for m in models.glob("*/*"):
@@ -71,6 +74,17 @@ def test_mac_archive(tmp_path):
     try:
         assert select.select([child.stdout], [], [], 10)[0]
         assert child.stdout.readline() == b"LOCAL\n"
+        connection = HTTPConnection("127.0.0.1", port, timeout=5)
+        connection.request(
+            "POST",
+            "/languages",
+            '{"provider":"local"}',
+            {"Content-Type": "application/json", "X-Czech-Pages": "1"},
+        )
+        data = json.load(connection.getresponse())
+        connection.close()
+        assert data["preferred"] == ["en", "ru"]
+        assert set(data["languages"]) == {"ru", "en"}
         for provider, target in (("local", "ru"), ("local", "en"), ("azure", "ru")):
             connection = HTTPConnection("127.0.0.1", port, timeout=18)
             connection.request(
