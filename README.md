@@ -33,7 +33,7 @@ This release requires Apple silicon and macOS 14 or newer. It is locally signed 
 
 **Optional Azure.** Enter your global Azure Translator API key in the app and click **Connect**. The app stores the key in macOS Keychain. Select **Azure** on a page to use it. If the free quota runs out, Vltava offers temporary translation on your Mac.
 
-[Setup and privacy](outputs/Getting%20Started.md) · [M5 measurements](outputs/M5%20Benchmark.md) · [Third-party notices](macos/Notices.md)
+[Changelog](CHANGELOG.md) · [Setup and privacy](outputs/Getting%20Started.md) · [M5 measurements](outputs/M5%20Benchmark.md) · [Third-party notices](macos/Notices.md)
 
 ## Development
 
