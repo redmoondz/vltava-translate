@@ -4,7 +4,7 @@ This log covers user-facing changes since 1.4.0, newest first.
 
 ## Unreleased
 
-## 1.6.1 (unpublished)
+## [1.6.1](https://github.com/redmoondz/vltava-translate/releases/tag/v1.6.1) - 2026-12-31
 
 ### Fixed
 
