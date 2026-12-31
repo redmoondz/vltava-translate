@@ -60,3 +60,6 @@ Test the perimeter constraint during movement and docking on release on all four
 
 ## 1.5.0
 Deliver Mac delta updates with automatic full fallback. Test packaging, actual Swift selection, reconstruction and failure paths before implementation. Integrate build and progress UI, verify three real source versions, offline launch, cleanup and rollback. Run all four gates, WebKit and release acceptance. Merge locally without publication.
+
+## 1.6.0
+Test catalog validation, macOS ordering, search, flags, persistence, offline isolation and recovery. Implement the helper and Mac picker. Check both WebKit viewports and themes, document offline limitations in README and release notes, run quality gates, build and verify the full ZIP and three deltas. Merge locally.

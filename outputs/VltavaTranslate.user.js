@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name          Vltava Translate
 // @namespace     local.czechpages
-// @version       1.4.2
-// @description   Read Czech sites in Russian or English with a private Mac helper.
+// @version       1.6.0
+// @description   Translate Czech sites on device or with Azure with a private Mac helper.
 // @match         https://*/*
 // @match         http://*/*
 // @noframes
@@ -23,12 +23,12 @@
       document.getElementById('czech-pages-host')) return;
 
   const siteKey = 'skip:' + location.hostname;
-  const [savedTarget, savedAuto, savedSkip, savedAzure, savedRetry, savedPosition] = await Promise.all([
-    GM.getValue('target', 'ru'), GM.getValue('auto', false), GM.getValue(siteKey, false),
+  const [savedTarget, savedAzureTarget, savedAuto, savedSkip, savedAzure, savedRetry, savedPosition] = await Promise.all([
+    GM.getValue('target', ''), GM.getValue('azureTarget',''), GM.getValue('auto', false), GM.getValue(siteKey, false),
     GM.getValue('cloud',false), GM.getValue('azureRetryAt',0),
     GM.getValue('bubblePosition',null).catch(() => null)
   ]);
-  let preferred = savedTarget === 'en' ? 'en' : 'ru';
+  let preferred;
   let provider = savedAzure ? 'azure' : 'local';
   let followsCloud = savedAzure;
   const day = 24 * 60 * 60 * 1000;
@@ -217,10 +217,24 @@
       header { gap:9px;font-size:16px;font-weight:650;letter-spacing:-.3px }
       .mark { color:var(--blue);display:grid;place-items:center; width:30px;height:30px;border-radius:9px;background:var(--soft) }
       .close { margin-left:auto;border-radius:50%;height:28px;width:28px;color:var(--sub) }
-      .modes {display:grid;grid-template-columns:repeat(3,1fr);background:var(--faint);border-radius:11px;padding:3px;margin:15px 0 11px;gap:3px}
+      .modes {display:grid;grid-template-columns:1fr 1.85fr;background:var(--faint);border-radius:11px;padding:3px;margin:15px 0 11px;gap:3px}
       .modes button {font-size:13px;border-radius:8px; padding:9px 3px; font-weight:550}
       .modes button[aria-pressed=true] {background:var(--surface);box-shadow:0 1px 4px #07192e24;color:var(--blue)}
       .modes button:hover {color:var(--blue)}
+      #choose {gap:6px;min-width:0;padding-inline:9px}
+      #choose span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      #choose::after {content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:-3px 2px 0 3px;flex:none}
+      #choose[aria-expanded=true]::after {transform:rotate(225deg);margin-top:3px}
+      #picker {margin:0 0 12px;border:1px solid var(--border);border-radius:12px;padding:8px}
+      #search {width:100%;height:34px;background:var(--faint);border:0;border-radius:8px;cursor:text;padding:0 10px;font-size:13px}
+      #languages {max-height: min(242px,36vh);overflow:auto;overscroll-behavior:contain;margin-top:6px;color:var(--sub);font-size:13px}
+      #languages h3 {font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin:10px 7px 4px;font-weight:600}
+      #languages button {width:100%;min-height:36px;justify-content:flex-start;gap:9px;text-align:left;padding:6px 8px;border-radius:8px;color:var(--ink);overflow-wrap:anywhere}
+      #languages button span:first-child {font-size:17px}
+      #languages bdi {color:var(--sub);margin-left:7px;font-size:12px}
+      #languages button:hover,#languages button:focus-visible {background:var(--faint);outline-offset:-2px}
+      #languages button[aria-pressed=true] {background:var(--soft);color:var(--blue);font-weight:600}
+      #languages button[aria-pressed=true]::after {content:"✓";margin-left:auto}
       .row {justify-content:space-between;margin-bottom:5px}
       .engines {display:flex;gap:4px;padding-block:4px}
       .engines button {padding:6px 10px; font-size:13px; font-weight:550; color:var(--sub); border-radius:8px}
@@ -249,7 +263,11 @@
       <aside role="dialog" aria-label="Translate Czech" hidden>
         <header><span class="mark"></span>Vltava Translate<button class="close" aria-label="Close"><svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18L18 6"/></svg></button></header>
         <div class="modes">
-          <button data-target="">Original</button><button data-target="ru">Russian</button><button data-target="en">English</button>
+          <button data-target="">Original</button><button id="choose" aria-label="Choose language" aria-expanded="false" aria-controls="picker"><span></span></button>
+        </div>
+        <div id="picker" hidden>
+          <input type="search" placeholder="Search languages" aria-label="Search languages" id="search" autocomplete="off">
+          <div id="languages"></div>
         </div>
         <div class="row">Engine
           <div class="engines" role="group" aria-label="Translation engine"><button data-engine="local">On this Mac</button><button data-engine="azure">Azure</button></div>
@@ -259,7 +277,7 @@
         <label><input id="skip" type="checkbox">Never on this site</label>
         <section id="offer" class="quota" role="alert" hidden>
           <strong>Azure quota used up</strong>
-          <p>Use this Mac on all sites until Azure is back? We’ll check once a day when you translate.</p>
+          <p>Use this Mac (English or Russian only) on all sites until Azure is back? We’ll check once a day when you translate.</p>
           <button id="accept" class="primary">Use Mac temporarily</button>
           <button id="decline">Keep original</button>
         </section>
@@ -277,14 +295,136 @@
   document.documentElement.append(host);
   const placeBubble = bindBubble(savedPosition);
 
+  // Only the helper talks to the public catalog. Local mode never fetches it.
+  const fallback = {languages:{
+    en:{name:'English',nativeName:'English'},ru:{name:'Russian',nativeName:'Russian'}
+  },preferred:[]};
+  const catalogs = {};
+  const targets = {local:savedTarget, azure:savedAzureTarget || savedTarget};
+  let languageEngine = '';
+  const loading = {};
+  async function loadLanguages() {
+    const key = engine();
+    if (!catalogs[key]) {
+      try {
+        loading[key] ??= request('languages',{provider:key});
+        const data = await loading[key];
+        if (data.languages?.en && data.languages?.ru && Array.isArray(data.preferred)) catalogs[key] = data;
+      } catch { /* Retry when the helper returns. */ }
+      finally { delete loading[key]; }
+    }
+    if (engine() !== key) return;
+    const {languages,preferred:priority} = catalogs[key] || fallback;
+    const choices = [targets[key], key === 'local' && targets.azure, ...priority, 'en'];
+    preferred = choices.find(code => Object.hasOwn(languages,code));
+    languageEngine = key;
+  }
+
+  function flag(code) {
+    try {
+      const region = new Intl.Locale(code).maximize().region;
+      if (/^[A-Z]{2}$/.test(region)) {
+        return String.fromCodePoint(...[...region].map(c => 127397 + c.charCodeAt(0)));
+      }
+    } catch { /* Some Azure codes have no matching region. */ }
+    return '🌐';
+  }
+
+  const chooser = $('#choose'), search = $('#search'), list = $('#languages');
+  function closePicker() {
+    $('#picker').hidden = true;
+    chooser.setAttribute('aria-expanded','false');
+  }
+  function selectLanguage(event,code) {
+    if (!event.isTrusted) return;
+    const key = engine();
+    if (!Object.hasOwn((catalogs[key] || fallback).languages,code)) return;
+    preferred = targets[key] = code;
+    void GM.setValue(key === 'azure' ? 'azureTarget' : 'target',code).catch(() => {});
+    closePicker();
+    chooser.focus();
+    start(code);
+  }
+
+  function drawLanguages() {
+    const {languages,preferred:priority} = catalogs[engine()] || fallback;
+    const query = search.value.trim().toLowerCase();
+    list.replaceChildren();
+    const codes = Object.keys(languages).filter(code => {
+      const {name,nativeName} = languages[code];
+      return [code,name,nativeName].some(value => value.toLowerCase().includes(query));
+    }).sort((a,b) => languages[a].name.localeCompare(languages[b].name,'en'));
+    function group(title, entries) {
+      if (!entries.length) return;
+      const heading = document.createElement('h3');
+      heading.textContent = title;
+      list.append(heading);
+      for (const code of entries) {
+        const {name,nativeName} = languages[code];
+        const item = document.createElement('button');
+        item.setAttribute('aria-label',name);
+        item.setAttribute('aria-pressed',String(code === preferred));
+        const icon = document.createElement('span');
+        icon.textContent = flag(code);
+        const text = document.createElement('span');
+        text.textContent = name;
+        if (nativeName !== name) {
+          const native = document.createElement('bdi');
+          native.textContent = nativeName;
+          text.append(native);
+        }
+        item.append(icon,text);
+        item.dataset.code = code;
+        item.onclick = event => selectLanguage(event,code);
+        list.append(item);
+      }
+    }
+    group('Preferred',priority.filter(code => codes.includes(code)));
+    group(engine() === 'local' ? 'On this Mac' : 'All languages',codes.filter(code => !priority.includes(code)));
+    if (!codes.length) list.textContent = 'No languages found';
+    list.scrollTop = 0;
+  }
+  chooser.onclick = async e => {
+    if (!e.isTrusted) return;
+    if (!$('#picker').hidden) return closePicker();
+    if (!catalogs[engine()]) {
+      await loadLanguages();
+      show();
+    }
+    if ($('aside').hidden) return;
+    search.value = '';
+    drawLanguages();
+    $('#picker').hidden = false;
+    chooser.setAttribute('aria-expanded','true');
+    search.focus();
+  };
+  search.oninput = drawLanguages;
+  $('#picker').onkeydown = event => {
+    const entries = [...list.querySelectorAll('button')];
+    const index = entries.indexOf(root.activeElement);
+    if (event.key === 'Enter' && index < 0 && entries.length) {
+      event.preventDefault();
+      selectLanguage(event,entries[0].dataset.code);
+    } else if (['ArrowDown','ArrowUp'].includes(event.key)) {
+      event.preventDefault();
+      (entries[index + (event.key === 'ArrowDown' ? 1 : -1)] || search).focus();
+    }
+  };
+  root.addEventListener('pointerdown', event => {
+    if (!event.target.closest('#picker,#choose')) closePicker();
+  });
+
   function panel(open) {
+    if (!open) closePicker();
     $('aside').hidden = !open;
     $('#trigger').setAttribute('aria-expanded', String(open));
     if (open) placeBubble();
   }
   $('.close').onclick = () => panel(false);
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && !$('aside').hidden) panel(false);
+    if (e.key !== 'Escape' || $('aside').hidden) return;
+    if ($('#picker').hidden) panel(false);
+    else { closePicker(); chooser.focus(); }
   });
 
   function show() {
@@ -297,11 +437,14 @@
       b.setAttribute('aria-pressed',String(engine()===b.dataset.engine)));
     root.querySelectorAll('[data-target]').forEach(b =>
       b.setAttribute('aria-pressed', String(mode === b.dataset.target)));
-    updateBadge(error ? '!' : (mode || 'cs').toUpperCase(), !error && preserved);
+    const chosen = (catalogs[engine()] || fallback).languages[preferred];
+    $('#choose span').textContent = chosen ? flag(preferred) + ' ' + chosen.name : 'Choose language';
+    chooser.setAttribute('aria-pressed',String(!!mode));
+    updateBadge(error ? '!' : (mode || 'cs').split('-')[0].toUpperCase(), !error && preserved);
     const footer = $('footer');
     footer.className = error || preserved ? 'warn' : '';
     const source = retryAt ? 'Translating on this Mac. Checks send a test word only.' :
-      provider === 'local' ? 'Offline on this Mac.' : 'Visible text goes to Microsoft in the EU.';
+      provider === 'local' ? 'Offline · English and Russian only.' : 'Visible text goes to Microsoft in the EU.';
     footer.hidden = offer;
     footer.textContent = error || notice || [
       mode ? busy ? 'Translating…' : processed + ' translated.' : 'Choose a language to translate.',
@@ -334,7 +477,7 @@
       const req = GM.xmlHttpRequest({
         method:'POST',url:'http://127.0.0.1:17831/' + path,
         headers:{'Content-Type':'application/json','X-Czech-Pages':'1'},
-        timeout:50000, data:JSON.stringify(payload),
+        timeout:path === 'languages' ? 4500 : 50000, data:JSON.stringify(payload),
         onload:finish, onerror:fail, ontimeout:fail, onabort:fail
       });
       if (path === 'translate') activeRequest = req;
@@ -358,8 +501,18 @@
       failure ? 'Could not verify Azure. Still using this Mac.' : '';
     await GM.setValue('azureRetryAt', retryAt);
     if (run !== epoch) return;
-    if (manual && !failure && provider === 'azure') start(mode);
+    if (manual && !failure && provider === 'azure') await switchLanguage();
     else show();
+  }
+
+  async function switchLanguage() {
+    const run = epoch;
+    closePicker();
+    chooser.disabled = true;
+    chooser.querySelector('span').textContent = 'Loading languages…';
+    await loadLanguages();
+    chooser.disabled = false;
+    if (run === epoch) start(mode ? preferred : '');
   }
 
   $('#accept').onclick = async e => {
@@ -368,7 +521,7 @@
     offer = false;
     retryAt = Date.now() + day;
     await GM.setValue('azureRetryAt', retryAt);
-    if (run === epoch) start(mode);
+    if (run === epoch) await switchLanguage();
   };
   $('#decline').onclick = e => {
     if (e.isTrusted && offer) start('');
@@ -395,6 +548,10 @@
         await checkQuota(false, run);
         if (run !== epoch) return;
       }
+    }
+    if (languageEngine !== engine()) {
+      await loadLanguages();
+      if (run === epoch && mode !== preferred) start(preferred);
     }
   }
   function reportError(e) {
@@ -485,7 +642,7 @@
       .join('|') + '|\\p{L}+', 'giu'
   );
   function ticketTranslation(text) {
-    if (!ticketPage) return;
+    if (!ticketPage || !['ru','en'].includes(mode)) return;
     let complete = true;
     const translated = text.replace(ticketPattern, phrase => {
       const pair = ticketTerms.get(phrase.toLowerCase().replace(/\s+/g,' '));
@@ -669,7 +826,7 @@
           void GM.setValue('azureRetryAt', 0);
         }
       }
-      start(mode);
+      void switchLanguage();
     };
   });
   $('#cloud').onchange = e => {
@@ -677,5 +834,6 @@
     followsCloud = $('#cloud').checked;
     void GM.setValue('cloud', followsCloud);
   };
+  await loadLanguages();
   start(savedAuto && isCzech && !savedSkip ? preferred : '');
 })();

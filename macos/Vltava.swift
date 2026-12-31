@@ -13,6 +13,7 @@ private func process(_ args: [String]) -> Process {
     child.arguments = ["-I", "-B", "-m", "desktop"] + args
     child.currentDirectoryURL = runtime.deletingLastPathComponent()
     child.environment = ["PATH": "/usr/bin:/bin", "OMP_WAIT_POLICY": "PASSIVE"]
+    child.environment?["VLTAVA_LANGUAGES"] = Locale.preferredLanguages.joined(separator: ",")
     child.standardError = FileHandle.nullDevice
     return child
 }
@@ -195,7 +196,7 @@ struct Setup: View {
                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 68, height: 68)
                 VStack(alignment: .leading, spacing: 5) {
                     Text(product).font(.system(size: 24, weight: .semibold))
-                    Text("Czech to Russian or English in Safari")
+                    Text("Translate Czech websites in Safari")
                         .foregroundStyle(.secondary)
                     if let caption = releaseCaption(Bundle.main.infoDictionary ?? [:]) {
                         Text(verbatim: caption).font(.caption).foregroundStyle(.secondary)

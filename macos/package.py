@@ -94,7 +94,13 @@ def assemble(app: Path):
     for name in ("CTranslate2", "SentencePiece"):
         copy_file(work / "licenses" / f"{name}.txt", notices / f"{name}.txt")
     copy_file(ROOT / "macos/Notices.md", resources / "Notices.md")
-    for script in ("bridge.py", "engines.py", "macos/desktop.py", "outputs/" + SCRIPT):
+    for script in (
+        "bridge.py",
+        "languages.json",
+        "engines.py",
+        "macos/desktop.py",
+        "outputs/" + SCRIPT,
+    ):
         copy_file(ROOT / script, modules / Path(script).name)
     copy_models(ROOT, modules)
     info = {
@@ -104,9 +110,9 @@ def assemble(app: Path):
         "CFBundleExecutable": "Vltava",
         "CFBundlePackageType": "APPL",
         "CFBundleInfoDictionaryVersion": "6.0",
-        "CFBundleShortVersionString": "1.5.0",
-        "CFBundleVersion": "1500",
-        "VltavaVersion": "1.5.0",
+        "CFBundleShortVersionString": "1.6.0",
+        "CFBundleVersion": "1600",
+        "VltavaVersion": "1.6.0",
         "VltavaReleaseDate": "2026-12-31",
         "CFBundleIconFile": "Vltava",
         "LSMinimumSystemVersion": "14.0",

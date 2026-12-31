@@ -5,7 +5,7 @@ from urllib.parse import urlparse
 
 import pytest
 from playwright.sync_api import expect, sync_playwright
-from test_ui import HOST, SCRIPT, button, open_panel
+from test_ui import HOST, SCRIPT, button, choose_target, open_panel
 
 import bridge
 
@@ -45,7 +45,7 @@ def test_public(address):
                 r"() => (document.body.innerText.match(/[\u0400-\u04ff]/g)||[]).length"
             )
             original = p.evaluate(count)
-            button(p, "Russian").click()
+            choose_target(p, "Russian")
             p.wait_for_function(f"() => ({count})() > {original} + 5")
             print(urlparse(address).hostname, "first local batches", sum(n), "texts")
             button(p, "Original").click()

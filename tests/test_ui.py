@@ -27,6 +27,14 @@ window.GM={
   async setValue(key,value){localStorage.setItem(key,JSON.stringify(value));},
   xmlHttpRequest(options){
     const data=JSON.parse(options.data);
+    if(options.url.endsWith('/languages')){
+      const languages={en:{name:'English',nativeName:'English'},ru:{name:'Russian',nativeName:'\u0420\u0443\u0441\u0441\u043a\u0438\u0439'}};
+      if(data.provider==='azure') Object.assign(languages,{de:{name:'German',nativeName:'Deutsch'},
+        'zh-Hant':{name:'Chinese Traditional',nativeName:'Traditional Chinese'},
+        fr:{name:'French',nativeName:'Fran\u00e7ais'}});
+      options.onload({status:200,responseText:JSON.stringify({languages:data.provider==='azure' && window.catalog || languages,preferred:window.prefs||['ru','en']})});
+      return;
+    }
     if(options.url.endsWith('/quota')){
       (window.probes??=[]).push(data);
       const error=window.probeError;
@@ -75,6 +83,11 @@ def button(page, name):
     return page.get_by_role("button", name=name, exact=True)
 
 
+def choose_target(page, name):
+    button(page, "Choose language").click()
+    button(page, name).click()
+
+
 def open_panel(page):
     button(page, "Vltava Translate").click()
 
@@ -107,9 +120,9 @@ def test_drag_bubble_and_restore_position(page):
     install(page)
     assert trigger.bounding_box() == pytest.approx(moved, abs=1)
     open_panel(page)
-    button(page, "Russian").click()
+    choose_target(page, "Russian")
     expect(trigger).to_have_text("RU")
-    button(page, "English").click()
+    choose_target(page, "English")
     expect(trigger).to_have_text("EN")
     assert trigger.bounding_box() == pytest.approx(moved, abs=1)
 
@@ -201,19 +214,19 @@ def test_visibility_restore_and_switch(page):
     install(page)
     assert page.evaluate("requests.length") == 0
     open_panel(page)
-    button(page, "Russian").click()
+    choose_target(page, "Russian")
     expect(page.locator("#one")).to_have_text("ru Welcome")
     texts = page.evaluate("requests.flatMap(r=>r.texts)")
     assert texts.count("Welcome") == 1
     assert set(texts) == {"Ticket details", "Welcome", "Continue", "Offers"}
     page.locator("#action").click()
     expect(page.locator("#action")).to_have_attribute("data-ok", "1")
-    button(page, "English").click()
+    choose_target(page, "English")
     expect(page.locator("#one")).to_have_text("en Welcome")
     button(page, "Original").click()
     expect(page.locator("#one")).to_have_text("Welcome")
     count = page.evaluate("requests.length")
-    button(page, "Russian").click()
+    choose_target(page, "Russian")
     expect(page.locator("#one")).to_have_text("ru Welcome")
     assert page.evaluate("requests.length") == count
     page.evaluate("document.querySelector('#one').textContent='New price'")
@@ -241,7 +254,7 @@ def test_auto_and_site(page):
     open_panel(page)
     expect(page.get_by_label("Never on this site")).to_be_checked()
     assert page.evaluate("requests.length") == 0
-    button(page, "English").click()
+    choose_target(page, "English")
     expect(page.locator("#one")).to_have_text("en Welcome")
 
 
@@ -249,7 +262,7 @@ def test_cancel(page):
     page.evaluate("window.slow=true")
     install(page)
     open_panel(page)
-    button(page, "Russian").click()
+    choose_target(page, "Russian")
     page.wait_for_function("window.release !== undefined")
     button(page, "Original").click()
     page.evaluate("window.release()")
@@ -261,7 +274,7 @@ def test_azure_failure(page):
     open_panel(page)
     page.evaluate("window.fail=true")
     button(page, "Azure").click()
-    button(page, "Russian").click()
+    choose_target(page, "Russian")
     expect(page.get_by_text("Azure quota used up", exact=True)).to_be_visible()
     assert page.evaluate("requests.every(r=>r.provider==='azure')")
 
@@ -295,7 +308,7 @@ def test_preserved_warning(page):
     install(page)
     before = button(page, "Vltava Translate").bounding_box()
     open_panel(page)
-    button(page, "Russian").click()
+    choose_target(page, "Russian")
     expect(page.get_by_role("status")).to_contain_text("kept in Czech")
     expect(button(page, "Vltava Translate")).to_contain_text("!")
     expect(page.locator("#badge")).to_have_text("RU")
@@ -323,9 +336,9 @@ def test_bridge_integration(page):
         )
         install(page)
         open_panel(page)
-        button(page, "English").click()
+        choose_target(page, "English")
         expect(page.locator("#one")).to_contain_text("Thank")
-        button(page, "Russian").click()
+        choose_target(page, "Russian")
         page.wait_for_function(
             r"/[\u0400-\u04ff]/.test(document.querySelector('#one').textContent)"
         )
@@ -358,7 +371,7 @@ def quota_prompt(page, cloud=True):
     button(page, "Azure").click()
     if cloud:
         page.get_by_label("Use Azure across sites").check()
-    button(page, "English").click()
+    choose_target(page, "English")
     expect(button(page, "Use Mac temporarily")).to_be_visible(timeout=1200)
     assert page.evaluate("requests.map(r=>r.provider)") == ["azure"]
 
@@ -463,7 +476,7 @@ def test_other_failures_never_pause(page, code):
     install(page)
     open_panel(page)
     button(page, "Azure").click()
-    button(page, "Russian").click()
+    choose_target(page, "Russian")
     expect(button(page, "Vltava Translate")).to_have_text("!")
     expect(button(page, "Use Mac temporarily")).not_to_be_visible()
     if code == "azure_busy":
@@ -581,7 +594,7 @@ def test_brno_ticket(page, provider):
         ),
         ("English", "You have a valid pass", "zones", "Ticket medium", "valid from"),
     ]:
-        button(page, lang).click()
+        choose_target(page, lang)
         expect(page.locator("#notice")).to_contain_text(intro)
         expect(page.locator("#notice")).to_contain_text(zones + " 230 + 231")
         for value in ("2. 4. 2031 08:04:02", "30. 4. 2031 23:59:59", "7."):
@@ -616,7 +629,7 @@ def test_brno_terms_are_site_specific(page):
     page.evaluate("document.body.innerHTML='<p>Nosi\u010d \u010d. 7</p>'")
     install(page)
     open_panel(page)
-    button(page, "English").click()
+    choose_target(page, "English")
     expect(page.locator("body > p")).to_have_text("en Nosi\u010d \u010d. 7")
 
 
@@ -630,14 +643,153 @@ def test_brno_unknown_ticket_text_keeps_number_guard(page):
         ),
     )
     page.goto("https://brnoid.cz/cs/koupit-jizdenku-brno/")
-    page.evaluate("""() => {window.GM.xmlHttpRequest = o => {
+    page.evaluate("""() => {
+      const request = window.GM.xmlHttpRequest;
+      window.GM.xmlHttpRequest = o => {
+      if (o.url.endsWith('/languages')) return request(o);
       const data = JSON.parse(o.data);
       window.requests.push(data);
       o.onload({status:200,responseText:JSON.stringify({translations:data.texts,preserved:[0]})});
     }}""")
     install(page)
     open_panel(page)
-    button(page, "Russian").click()
+    choose_target(page, "Russian")
     expect(button(page, "Vltava Translate")).to_contain_text("!")
     assert page.evaluate("requests[0].texts") == [original]
     expect(page.locator("#fare")).to_have_text(original)
+
+
+@pytest.mark.parametrize(
+    "width,scheme", [(1280, "light"), (390, "dark"), (390, "light"), (1280, "dark")]
+)
+def test_language_picker(page, width, scheme):
+    page.set_viewport_size({"width": width, "height": 780})
+    page.emulate_media(color_scheme=scheme)
+    page.evaluate("window.prefs=['en','ru']")
+    install(page)
+    open_panel(page)
+    picker = button(page, "Choose language")
+    expect(picker).to_contain_text("English")
+    picker.click()
+    expect(button(page, "German")).to_have_count(0)
+    page.keyboard.press("Escape")
+    button(page, "Azure").click()
+    picker.click()
+    items = page.locator("#languages button")
+    expect(items).to_have_count(5)
+    assert items.evaluate_all("els=>els.map(e=>e.getAttribute('aria-label'))") == [
+        "English",
+        "Russian",
+        "Chinese Traditional",
+        "French",
+        "German",
+    ]
+    expect(items.first).to_contain_text("\U0001f1fa\U0001f1f8")
+    page.screenshot(path=f"work/picker-{width}-{scheme}.png")
+    page.get_by_placeholder("Search languages").fill("deutsch")
+    expect(items).to_have_count(1)
+    button(page, "German").click()
+    expect(page.locator("#one")).to_have_text("de Welcome")
+    button(page, "On this Mac").click()
+    expect(page.locator("#one")).to_have_text("en Welcome")
+    button(page, "Azure").click()
+    expect(page.locator("#one")).to_have_text("de Welcome")
+    page.get_by_label("Use Azure across sites").check()
+    page.get_by_label("Always translate Czech").check()
+    page.reload()
+    install(page)
+    expect(page.locator("#one")).to_have_text("de Welcome")
+    open_panel(page)
+    choose_target(page, "Chinese Traditional")
+    expect(page.locator("#one")).to_have_text("zh-Hant Welcome")
+    expect(page.locator("#badge")).to_have_text("ZH")
+    assert page.evaluate(
+        "requests.every(r=>r.provider!=='local'||['ru','en'].includes(r.target))"
+    )
+
+
+def test_cloud_only_quota_recovery(page):
+    install(page)
+    open_panel(page)
+    button(page, "Azure").click()
+    page.evaluate("window.fail=true")
+    choose_target(page, "German")
+    button(page, "Use Mac temporarily").click()
+    expect(page.locator("#one")).to_have_text("ru Welcome")
+    page.evaluate("window.fail=false")
+    button(page, "Check now").click()
+    expect(page.locator("#one")).to_have_text("de Welcome")
+
+
+def test_existing_language_migration(page):
+    page.evaluate(
+        """Object.assign(localStorage,{target:JSON.stringify('en'),auto:true,cloud:true})"""
+    )
+    install(page)
+    expect(page.locator("#one")).to_have_text("en Welcome")
+
+
+def test_full_catalog_search_and_ticket(page):
+    page.route(
+        "https://brnoid.cz/**",
+        lambda r: r.fulfill(
+            content_type="text/html",
+            body='<!doctype html><html lang="cs"><meta charset="utf-8"><body><p id="one">Platnost od</p></body></html>',
+        ),
+    )
+    page.goto("https://brnoid.cz/cs/koupit-jizdenku-brno/")
+    page.evaluate("d=>{window.catalog=d;window.prefs=['en','ru'];}", bridge.BUNDLED)
+    install(page)
+    open_panel(page)
+    button(page, "Azure").click()
+    button(page, "Choose language").click()
+    items = page.locator("#languages button")
+    expect(items).to_have_count(len(bridge.BUNDLED))
+    page.screenshot(path="work/catalog.png")
+    search = page.get_by_placeholder("Search languages")
+    search.fill("zh-hant")
+    expect(items).to_have_count(1)
+    search.press("Enter")
+    expect(page.locator("#one")).to_have_text("zh-Hant Platnost od")
+    assert page.evaluate("requests.at(-1).target") == "zh-Hant"
+
+
+def test_first_preferred_target_and_switching(page):
+    page.evaluate(
+        "window.prefs=['de','en','ru'];localStorage.cloud=true;localStorage.auto=true"
+    )
+    install(page)
+    expect(page.locator("#one")).to_have_text("de Welcome")
+    open_panel(page)
+    button(page, "On this Mac").click()
+    expect(page.locator("#one")).to_have_text("en Welcome")
+    choose_target(page, "Russian")
+    button(page, "Azure").click()
+    expect(page.locator("#one")).to_have_text("de Welcome")
+    button(page, "On this Mac").click()
+    expect(page.locator("#one")).to_have_text("ru Welcome")
+
+
+def test_language_across_hosts(page):
+    # Simulate extension storage shared by origins in this tab.
+    page.evaluate("window.prefs=['en','ru']")
+    install(page)
+    open_panel(page)
+    button(page, "Azure").click()
+    choose_target(page, "German")
+    page.get_by_label("Use Azure across sites").check()
+    page.get_by_label("Always translate Czech").check()
+    saved = page.evaluate("({...localStorage})")
+    page.route(
+        "https://second.test/**",
+        lambda r: r.fulfill(content_type="text/html", body=EXAMPLE),
+    )
+    page.goto("https://second.test/")
+    page.evaluate("data=>Object.assign(localStorage,data)", saved)
+    install(page)
+    expect(page.locator("#one")).to_have_text("de Welcome")
+    open_panel(page)
+    button(page, "On this Mac").click()
+    expect(page.get_by_role("status")).to_contain_text("English and Russian only")
+    page.wait_for_function("requests.at(-1).provider === 'local'")
+    assert page.evaluate("requests.at(-1).target") in ("en", "ru")

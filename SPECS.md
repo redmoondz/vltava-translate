@@ -147,3 +147,16 @@ Show transfer type, byte progress, application, verification and restart. Try th
 | Full ZIP fails | No replacement, no temporary payload |
 | Interrupted or successful launch | Retain backup until helper readiness, clean patch workspace |
 | Prior releases | Rebuild 1.5.0 from 1.4.0, 1.4.1 and 1.4.2 and compare to full package |
+
+## 1.6.0 Mac target languages
+Keep Czech as the source and Original action. The existing restricted loopback transport accepts POST /languages with a provider. Return English and native names, codes and ordered macOS matches. The local provider exposes only installed EN/RU models and never contacts Azure. Refresh public translation metadata for Azure, cache in the helper and fall back to a bundled snapshot. Validate provider targets before translation. Never send page text or credentials to the catalog endpoint.
+
+| Case | Expected |
+| --- | --- |
+| First use | First supported macOS preference, then alphabetical fallback |
+| Search and selection | Flags, English/native names, code search, no duplicates, separate Original |
+| Existing users and sites | Preserve legacy target, remember compatible local and Azure choices globally |
+| Engine or quota change | Never send a cloud-only target to local models. Restore the Azure choice on return |
+| Regional code and Brno terms | Keep exact Azure code, skip EN/RU terminology for other targets |
+| Service failure | Use cached catalog or bundled metadata. Offline list stays usable |
+| Release | Mac 1.6.0 with three deltas. iOS stays at 1.4.2. Document EN/RU offline limitation |

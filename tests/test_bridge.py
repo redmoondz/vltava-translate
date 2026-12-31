@@ -263,3 +263,55 @@ def test_probe_rejects_page_data_and_untrusted_origin(call, monkeypatch):
     assert (
         call(path="/quota", headers={"Origin": "https://unrelated.example"})[0] == 403
     )
+
+
+def test_language_catalog(call, monkeypatch):
+    from io import BytesIO
+
+    monkeypatch.setenv("VLTAVA_LANGUAGES", "en-US,ru-RU,en-GB,zh-TW,cs-CZ")
+    calls = []
+
+    def catalog(url, timeout):
+        calls.append(url)
+        assert "scope=translation" in url
+        return BytesIO(
+            json.dumps(
+                {
+                    "translation": {
+                        code: {"name": code, "nativeName": code}
+                        for code in ("ru", "en", "cs", "de", "zh-Hant", "bad&x")
+                    }
+                }
+            ).encode()
+        )
+
+    monkeypatch.setattr(bridge, "urlopen", catalog)
+    status, data = call(path="/languages", raw='{"provider":"local"}')
+    assert status == 200 and data["preferred"] == ["en", "ru"]
+    assert set(data["languages"]) == {"ru", "en"} and not calls
+    for _ in range(2):
+        status, data = call(path="/languages", raw='{"provider":"azure"}')
+        assert status == 200 and data["preferred"] == ["en", "ru", "zh-Hant"]
+        assert set(data["languages"]) == {"ru", "en", "de", "zh-Hant"}
+    assert len(calls) == 1
+    assert call(path="/languages", raw='{"provider":"unknown"}')[0] == 400
+    assert call(path="/languages", headers={"Origin": "https://example.com"})[0] == 403
+    monkeypatch.setattr(bridge, "translate_azure", lambda target, texts: [target])
+    assert call({"provider": "azure", "target": "zh-Hant"}) == (
+        200,
+        {"translations": ["zh-Hant"]},
+    )
+    for code in ("cs", "bad&x", "de&to=ru", "zz", []):
+        assert call({"provider": "azure", "target": code})[0] == 400
+    assert call({"target": "de"})[0] == 400
+
+
+def test_catalog_offline_fallback(call, monkeypatch):
+    def offline(*args, **kwargs):
+        raise OSError
+
+    monkeypatch.setattr(bridge, "urlopen", offline)
+    monkeypatch.setenv("VLTAVA_LANGUAGES", "fr-CA,pt-PT,zh-CN,uk-UA")
+    status, data = call(path="/languages", raw='{"provider":"azure"}')
+    assert status == 200 and len(data["languages"]) > 100
+    assert data["preferred"] == ["fr-CA", "pt-PT", "zh-Hans", "uk"]

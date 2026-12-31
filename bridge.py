@@ -154,15 +154,102 @@ def translate_azure(target: str, texts: list[str]) -> list[str]:
         raise ServiceError(502, "azure_error") from None
 
 
-def translate(payload):
+LOCAL_TARGETS = ("en", "ru")
+CATALOG_URL = "https://api.cognitive.microsofttranslator.com/languages?api-version=3.0&scope=translation"
+BUNDLED = json.loads((ROOT / "languages.json").read_text())
+
+
+def preferred_codes(languages):
+    available = {code.lower(): code for code in languages}
+    result = []
+    for tag in os.getenv("VLTAVA_LANGUAGES", "").split(","):
+        tag = tag.lower().replace("_", "-")
+        parts = tag.split("-")
+        base = parts[0]
+        candidates = [tag]
+        if base == "zh":
+            traditional = {"hant", "hk", "tw", "mo"}.intersection(parts)
+            candidates.append("zh-hant" if traditional else "zh-hans")
+        elif base in ("sr", "mn"):
+            candidates.append(
+                base
+                + (
+                    "-latn"
+                    if "latn" in parts
+                    else "-mong"
+                    if "mong" in parts
+                    else "-cyrl"
+                )
+            )
+        elif base == "no":
+            candidates.append("nb")
+        candidates.extend(("-".join(parts[:2]), base))
+        match = next((available[c] for c in candidates if c in available), None)
+        if match and match not in result:
+            result.append(match)
+    return result
+
+
+class LanguageCatalog:
+    def __init__(self):
+        self.languages = BUNDLED
+        self.until = 0.0
+        self.lock = threading.Lock()
+
+    def refresh(self):
+        with self.lock:
+            if time.monotonic() < self.until:
+                return
+            self.until = time.monotonic() + 300
+            try:
+                with urlopen(CATALOG_URL, timeout=3) as response:
+                    entries = json.loads(response.read(512_000))["translation"]
+                if not isinstance(entries, dict):
+                    return
+                valid = {
+                    code: {key: item[key] for key in ("name", "nativeName")}
+                    for code, item in entries.items()
+                    if re.fullmatch(r"[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*", code)
+                    and code != "cs"
+                    and isinstance(item, dict)
+                    and all(
+                        isinstance(item.get(k), str) and 0 < len(item[k]) <= 128
+                        for k in ("name", "nativeName")
+                    )
+                }
+                if all(code in valid for code in LOCAL_TARGETS):
+                    self.languages = valid
+                    self.until = time.monotonic() + 86400
+            except (OSError, ValueError, TypeError, KeyError, RecursionError):
+                return
+
+    def get(self, data):
+        if (
+            not isinstance(data, dict)
+            or set(data) != {"provider"}
+            or data["provider"] not in ("local", "azure")
+        ):
+            raise ServiceError(400, "bad_request")
+        if data["provider"] == "azure":
+            self.refresh()
+            languages = self.languages
+        else:
+            languages = {code: BUNDLED[code] for code in LOCAL_TARGETS}
+        return {"languages": languages, "preferred": preferred_codes(languages)}
+
+
+def translate(payload, catalog: LanguageCatalog | None = None):
     if not isinstance(payload, dict):
         raise ServiceError(400, "bad_request")
     target = payload.get("target")
     provider = payload.get("provider")
     texts = payload.get("texts")
+    azure_targets = catalog.languages if catalog else BUNDLED
+    allowed = LOCAL_TARGETS if provider == "local" else azure_targets
     if (
         provider not in ("azure", "local")
-        or target not in ("en", "ru")
+        or not isinstance(target, str)
+        or target not in allowed
         or not isinstance(texts, list)
         or not 1 <= len(texts) <= 100
         or not all(isinstance(t, str) and t.strip() and len(t) <= 4000 for t in texts)
@@ -241,7 +328,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             origin = self.headers.get("Origin", "")
             if (
-                self.path not in ("/translate", "/quota")
+                self.path not in ("/translate", "/quota", "/languages")
                 or self.headers.get("Host")
                 != f"{HOST}:{self.connection.getsockname()[1]}"
                 or self.headers.get("X-Czech-Pages") != "1"
@@ -253,11 +340,13 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < length <= 65536:
                 raise ServiceError(413, "too_large")
             data = json.loads(self.rfile.read(length))
-            result = (
-                cast(Server, self.server).probe.check(data)
-                if self.path == "/quota"
-                else translate(data)
-            )
+            server = cast(Server, self.server)
+            if self.path == "/languages":
+                result = server.catalog.get(data)
+            elif self.path == "/quota":
+                result = server.probe.check(data)
+            else:
+                result = translate(data, server.catalog)
             self.send_json(200, result)
         except ServiceError as exc:
             self.send_json(exc.status, {"error": exc.code})
@@ -271,6 +360,7 @@ class Handler(BaseHTTPRequestHandler):
 
 class Server(ThreadingHTTPServer):
     def __init__(self, address, handler):
+        self.catalog = LanguageCatalog()
         self.probe = QuotaProbe()
         super().__init__(address, handler)
 
